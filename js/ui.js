@@ -748,6 +748,8 @@ export function initPortal(game, audio) {
 
     const btnMute = $('btn-mute');
     const btnFs = $('btn-fs');
+    const btnPauseFs = $('btn-pause-fs');
+    const btnCinema = $('btn-cinema');
     const setMuteUi = () => {
       if (!btnMute) return;
       const on = !audio.muted;
@@ -766,6 +768,21 @@ export function initPortal(game, audio) {
     }
 
     const vp = $('viewport');
+    // cinema quotes toggle
+    const syncCinemaUi = () => {
+      if (!btnCinema) return;
+      const on = !!game.cinemaQuotes;
+      btnCinema.textContent = `🎬 CINEMA QUOTES: ${on ? 'ON' : 'OFF'}`;
+      btnCinema.classList.toggle('on', on);
+    };
+    if (btnCinema) {
+      btnCinema.addEventListener('click', () => {
+        game.cinemaQuotes = !game.cinemaQuotes;
+        syncCinemaUi();
+        audio.uiClick();
+      });
+      syncCinemaUi();
+    }
     const syncFsUi = () => {
       const on = !!document.fullscreenElement;
       if (btnFs) {
@@ -774,6 +791,8 @@ export function initPortal(game, audio) {
       }
       const hudFs = $('hud-fs');
       if (hudFs) hudFs.textContent = on ? '🗗 EXIT FULLSCREEN' : '⛶ MAXIMIZE';
+      const pauseFs = $('btn-pause-fs');
+      if (pauseFs) pauseFs.textContent = on ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
       setTimeout(() => game._resize(), 60);
     };
     if (btnFs && vp) {
@@ -798,6 +817,19 @@ export function initPortal(game, audio) {
       document.addEventListener('fullscreenchange', syncFsUi);
     } else if (hudFs) {
       hudFs.style.display = 'none';
+    }
+    if (btnPauseFs && vp && vp.requestFullscreen) {
+      btnPauseFs.addEventListener('click', () => {
+        audio.uiClick();
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else vp.requestFullscreen().catch(() => {});
+      });
+      document.addEventListener('fullscreenchange', () => {
+        btnPauseFs.textContent = document.fullscreenElement ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
+        syncFsUi();
+      });
+    } else if (btnPauseFs) {
+      btnPauseFs.style.display = 'none';
     }
 
     document.addEventListener('keydown', (e) => {
@@ -950,6 +982,29 @@ export function initPortal(game, audio) {
   renderStart();
   renderModeCards();
   renderMapCards();
+  // Ref gallery
+  const refBtn = $('btn-ref-gallery');
+  if (refBtn) {
+    refBtn.addEventListener('click', () => {
+      const grid = $('ref-gallery-grid');
+      if (grid) {
+        grid.innerHTML = '';
+        const files = ['vishwanath_bhu_1.jpg', 'vishwanath_bhu_2.jpg', 'dashashwamedh_ghat.jpg'];
+        files.forEach((f) => {
+          const img = document.createElement('img');
+          img.src = `./assets/refs/${f}`;
+          img.alt = f;
+          img.loading = 'lazy';
+          grid.appendChild(img);
+        });
+      }
+      const modal = $('ref-gallery-modal');
+      if (modal) modal.hidden = false;
+    });
+  }
+  document.querySelectorAll('[data-close="ref-gallery-modal"]').forEach((b) => {
+    b.addEventListener('click', () => { const m = $('ref-gallery-modal'); if (m) m.hidden = true; });
+  });
   renderLoadout();
   renderSkins();
   renderLb();

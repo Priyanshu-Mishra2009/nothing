@@ -149,6 +149,8 @@ export class Game {
     this.killStreak = 0;
     this._lowHpShown = false;
     this._jwTimer = null;
+    this.cinemaQuotes = true;
+    this._cinemaCooldown = 0;
     this.onStateChange = null;
     this.onEnd = null;
     this.onKill = null;
@@ -2188,6 +2190,8 @@ export class Game {
   }
 
   showJohnWick(text) {
+    if (!this.cinemaQuotes) return;
+    if (this._cinemaCooldown > 0) return;
     const el = this.dom['jw-log'];
     if (!el) return;
     el.textContent = text;
@@ -2195,6 +2199,7 @@ export class Game {
     if (this._jwTimer) clearTimeout(this._jwTimer);
     this._jwTimer = setTimeout(() => { if (el) el.classList.remove('show'); }, 4200);
     try { this.audio.bassStinger(); } catch (e) { /* ignore */ }
+    this._cinemaCooldown = 6;
   }
 
   addFeed(html, bad = false) {
@@ -2222,6 +2227,7 @@ export class Game {
   }
 
   updateHud(dt) {
+    if (this._cinemaCooldown > 0) this._cinemaCooldown = Math.max(0, this._cinemaCooldown - dt);
     const p = this.player;
     const mode = MODES[this.settings.mode];
     const d = this.dom;

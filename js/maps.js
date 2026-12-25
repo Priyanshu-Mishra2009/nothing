@@ -4,11 +4,11 @@ import { getMaterialTextures, getSkyTexture, getGraffitiTextures, getShaftTextur
 // ---------- small builders for box-based arenas ----------
 const B = (x, z, w, d, h, y = 0, color = null, extra = null) => ({ x, z, w, d, h, y, color, ...(extra || {}) });
 
-const edgeWalls = (h, color) => [
-  B(0, -30.5, 62, 1, h, 0, color),
-  B(0, 30.5, 62, 1, h, 0, color),
-  B(-30.5, 0, 1, 62, h, 0, color),
-  B(30.5, 0, 1, 62, h, 0, color),
+const edgeWalls = (h, color, half = 30.5) => [
+  B(0, -half, half * 2 + 1, 1, h, 0, color),
+  B(0, half, half * 2 + 1, 1, h, 0, color),
+  B(-half, 0, 1, half * 2 + 1, h, 0, color),
+  B(half, 0, 1, half * 2 + 1, h, 0, color),
 ];
 
 /**
@@ -378,7 +378,7 @@ const desertMap = {
 // ARENA 4 — VARANASI: BHU CAMPUS (Heritage Lanes)
 // =====================================================================
 const bhuBoxes = [
-  ...edgeWalls(7.4, 0x6b3f2a),
+  ...edgeWalls(7.4, 0x6b3f2a, 60.5),
   // central temple spire landmark
   B(0, 0, 4.6, 4.6, 2.2, 0, 0x9c5a3a),
   B(0, 0, 2.4, 2.4, 16, 2.2, 0xc9a87a),
@@ -471,7 +471,7 @@ const bhuMap = {
 // ARENA 5 — VARANASI: GANGA GHATS (Riverfront Tiers)
 // =====================================================================
 const ghatsBoxes = [
-  ...edgeWalls(6.5, 0x7a6a5a),
+  ...edgeWalls(6.5, 0x7a6a5a, 60.5),
   // upper terrace havelis
   B(-18, -20, 11, 7, 4.2, 0, 0xb09070),
   B(18, -20, 11, 7, 4.2, 0, 0xb09070),

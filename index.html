@@ -166,7 +166,7 @@
                 <div class="screen-head">
                   <p class="eyebrow">Tactical Arena FPS · Browser · Free</p>
                   <h1>VORTEX<span>OPS</span> <em>Zero Hour</em></h1>
-                  <p class="sub">Choose a mode, an arena and a bot difficulty. Then hit DEPLOY to lock your mouse and drop in.</p>
+                  <p class="sub">Choose a mode, an arena and a bot difficulty. Then hit PLAY to lock your mouse and drop in.</p>
                 </div>
                 <div class="setup-grid">
                   <div class="setup-block">
@@ -187,7 +187,7 @@
                   </div>
                 </div>
                 <div class="screen-actions">
-                  <button class="btn primary big" id="btn-deploy" type="button">DEPLOY</button>
+                  <button class="btn primary big" id="btn-deploy" type="button">▶ PLAY</button>
                   <p class="hint" id="start-loadout-hint">Loadout: VK-7 Assault Rifle + MK-II Heavy Pistol</p>
                 </div>
               </div>
@@ -200,6 +200,7 @@
                   <button class="btn primary big" id="btn-resume" type="button">RESUME</button>
                   <button class="btn" id="btn-restart" type="button">Restart match</button>
                   <button class="btn" id="btn-quit" type="button">Quit to menu</button>
+                  <button class="btn" id="btn-pause-fs" type="button">FULLSCREEN</button>
                 </div>
                 <div class="quick-cheats" aria-label="Quick cheats">
                   <button type="button" class="pill" data-cheat="GODMODE">👑 GODMODE</button>
@@ -225,7 +226,7 @@
               </div>
             </div>
           </div>
-          <p class="stage-note" id="stage-note">Click DEPLOY to start. Press ESC or Tab in a match to pause. Graphics scale automatically with SWAS.</p>
+          <p class="stage-note" id="stage-note">Click PLAY to start. Press ESC or Tab in a match to pause. Graphics scale automatically with SWAS.</p>
         </div>
       </div>
     </section>
@@ -270,11 +271,19 @@
         <div class="panel-head">
           <p class="eyebrow">Theatres of War</p>
           <h2>Arenas</h2>
-          <p class="panel-sub">Pick an arena card to preview it in the live viewport, then go to PLAY NOW and DEPLOY.</p>
+          <p class="panel-sub">Pick an arena card to preview it in the live viewport, then go to PLAY NOW and press PLAY.</p>
         </div>
         <div class="card-grid" id="map-cards"></div>
+        <div style="margin-top:12px"><button type="button" class="btn btn-ghost" id="btn-ref-gallery">🖼️ Ref Gallery</button></div>
       </div>
     </section>
+
+    <div class="modal" id="ref-gallery-modal" hidden>
+      <div class="modal-card">
+        <div class="modal-head"><h3>Reference Gallery</h3><button type="button" class="modal-close" data-close="ref-gallery-modal">✕</button></div>
+        <div id="ref-gallery-grid" class="ref-gallery-grid"></div>
+      </div>
+    </div>
 
     <!-- ==================== LEADERBOARDS ==================== -->
     <section class="tab-panel" data-tab-panel="leaderboards">
@@ -354,6 +363,7 @@
               <button type="button" class="chip" id="btn-fs">FULLSCREEN</button>
             </div>
             <p class="hint">Press <kbd>M</kbd> in a match to toggle the radar. All sound is generated with Web Audio.</p>
+            <button type="button" class="chip on" id="btn-cinema">🎬 CINEMA QUOTES: ON</button>
           </div>
         </div>
 
