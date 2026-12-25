@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getCamoTexture } from './textures.js';
 
 export const DIFFICULTIES = {
   rookie: {
@@ -30,16 +31,35 @@ const _tmp = new THREE.Vector3();
 
 let botGeoCache = null;
 function getGeo() {
-  if (!botGeoCache) {
-    botGeoCache = {
-      torso: new THREE.BoxGeometry(0.72, 0.78, 0.4),
-      head: new THREE.BoxGeometry(0.34, 0.34, 0.34),
-      visor: new THREE.BoxGeometry(0.3, 0.07, 0.05),
-      legs: new THREE.BoxGeometry(0.5, 0.72, 0.32),
-      arm: new THREE.BoxGeometry(0.16, 0.62, 0.18),
-      gun: new THREE.BoxGeometry(0.1, 0.13, 0.52),
-    };
-  }
+  if (botGeoCache) return botGeoCache;
+  const thigh = new THREE.BoxGeometry(0.19, 0.42, 0.21);
+  const shin = new THREE.BoxGeometry(0.16, 0.42, 0.18);
+  const boot = new THREE.BoxGeometry(0.18, 0.12, 0.3);
+  const pelvis = new THREE.BoxGeometry(0.48, 0.26, 0.3);
+  const torso = new THREE.BoxGeometry(0.6, 0.6, 0.36);
+  const vest = new THREE.BoxGeometry(0.66, 0.44, 0.44);
+  const pouch = new THREE.BoxGeometry(0.15, 0.16, 0.1);
+  const pack = new THREE.BoxGeometry(0.42, 0.44, 0.22);
+  const shoulder = new THREE.BoxGeometry(0.2, 0.12, 0.26);
+  const head = new THREE.BoxGeometry(0.27, 0.27, 0.27);
+  const visor = new THREE.BoxGeometry(0.24, 0.075, 0.05);
+  const upperArm = new THREE.BoxGeometry(0.15, 0.34, 0.16);
+  const foreArm = new THREE.BoxGeometry(0.13, 0.32, 0.14);
+  const glove = new THREE.BoxGeometry(0.14, 0.14, 0.15);
+  const gunBody = new THREE.BoxGeometry(0.075, 0.11, 0.55);
+  const gunStock = new THREE.BoxGeometry(0.06, 0.13, 0.22);
+  const gunBarrel = new THREE.BoxGeometry(0.03, 0.03, 0.3);
+  const gunGuard = new THREE.BoxGeometry(0.06, 0.07, 0.2);
+  const gunMag = new THREE.BoxGeometry(0.05, 0.17, 0.08);
+  const gunOptic = new THREE.BoxGeometry(0.04, 0.05, 0.09);
+  // low-poly helmet dome
+  const helmet = new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  const helmetRim = new THREE.CylinderGeometry(0.195, 0.205, 0.045, 12);
+  botGeoCache = {
+    thigh, shin, boot, pelvis, torso, vest, pouch, pack, shoulder, head, visor,
+    upperArm, foreArm, glove, gunBody, gunStock, gunBarrel, gunGuard, gunMag, gunOptic,
+    helmet, helmetRim,
+  };
   return botGeoCache;
 }
 
@@ -55,6 +75,9 @@ export class Bot {
     this.yaw = 0;
     this.dead = true;
     this.respawnTimer = 0;
+    this.dying = false;
+    this.deathT = 0;
+    this.fallDir = 1;
 
     // behaviour
     this.state = 'roam';
@@ -77,6 +100,7 @@ export class Bot {
     this.coverTimer = 0;
     this.walkPhase = 0;
     this.hitFlash = 0;
+    this.flinch = 0;
     this.moving = false;
     this.firedRecently = 0;
 
@@ -87,41 +111,126 @@ export class Bot {
     const g = getGeo();
     const group = new THREE.Group();
 
+    const camoMap = getCamoTexture();
     const armorMat = new THREE.MeshStandardMaterial({
-      color: 0x2b303c, roughness: 0.65, metalness: 0.25,
+      color: 0x9a9a8a, map: camoMap, roughness: 0.88, metalness: 0.05,
       emissive: 0x000000, emissiveIntensity: 0.0,
     });
-    const vestMat = new THREE.MeshStandardMaterial({ color: 0x3d4658, roughness: 0.7, metalness: 0.2 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x14171e, roughness: 0.8, metalness: 0.15 });
+    const vestMat = new THREE.MeshStandardMaterial({ color: 0x2f3529, roughness: 0.86, metalness: 0.1 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.82, metalness: 0.12 });
+    const helmetMat = new THREE.MeshStandardMaterial({ color: 0x343a2c, roughness: 0.8, metalness: 0.15 });
     const visorMat = new THREE.MeshStandardMaterial({
-      color: 0xff4757, emissive: 0xff2a3c, emissiveIntensity: 1.5, roughness: 0.3,
+      color: 0xff4757, emissive: 0xff2a3c, emissiveIntensity: 1.8, roughness: 0.3,
     });
-    this.mats = { armorMat, vestMat, darkMat, visorMat };
+    const gunMat = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.5, metalness: 0.65 });
+    this.mats = { armorMat, vestMat, darkMat, helmetMat, visorMat, gunMat };
 
-    const add = (geo, mat, x, y, z, part) => {
+    const add = (parent, geo, mat, x, y, z, part) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
-      m.userData.botId = this.id;
-      m.userData.part = part;
-      group.add(m);
+      if (part) m.userData.part = part;
+      m.castShadow = true;
+      parent.add(m);
       return m;
     };
 
-    add(g.legs, darkMat, 0, 0.4, 0, 'body');
-    add(g.torso, armorMat, 0, 1.18, 0, 'body');
-    // chest vest strip
-    const vestGeo = new THREE.BoxGeometry(0.5, 0.4, 0.06);
-    add(vestGeo, vestMat, 0, 1.25, 0.21, 'body');
-    add(g.head, armorMat, 0, 1.76, 0, 'head');
-    add(g.visor, visorMat, 0, 1.79, 0.18, 'head');
-    // shoulder band
-    const band = new THREE.BoxGeometry(0.76, 0.07, 0.42);
-    add(band, vestMat, 0, 1.42, 0, 'body');
-    // arms + gun
-    add(g.arm, armorMat, -0.45, 1.14, 0.06, 'body');
-    add(g.arm, armorMat, 0.45, 1.14, 0.1, 'body');
-    add(g.gun, darkMat, 0.3, 1.12, 0.36, 'body');
-    add(g.gun, darkMat, 0.3, 1.13, -0.02, 'body');
+    // ---- body rig (root at feet, forward = +z) ----
+    const body = new THREE.Group();
+    group.add(body);
+
+    // legs (pivot groups at hips)
+    const legL = new THREE.Group();
+    legL.position.set(-0.16, 0.92, 0);
+    body.add(legL);
+    add(legL, g.thigh, armorMat, 0, -0.21, 0);
+    const shinL = new THREE.Group();
+    shinL.position.set(0, -0.42, 0);
+    legL.add(shinL);
+    add(shinL, g.shin, armorMat, 0, -0.21, 0);
+    add(shinL, g.boot, darkMat, 0, -0.46, 0.05);
+
+    const legR = new THREE.Group();
+    legR.position.set(0.16, 0.92, 0);
+    body.add(legR);
+    add(legR, g.thigh, armorMat, 0, -0.21, 0);
+    const shinR = new THREE.Group();
+    shinR.position.set(0, -0.42, 0);
+    legR.add(shinR);
+    add(shinR, g.shin, armorMat, 0, -0.21, 0);
+    add(shinR, g.boot, darkMat, 0, -0.46, 0.05);
+
+    // pelvis + belt
+    add(body, g.pelvis, armorMat, 0, 0.98, 0);
+    add(body, g.vest, darkMat, 0, 1.05, 0).scale.set(1.04, 0.28, 0.82);
+
+    // torso group (for hit flinch lean)
+    const torso = new THREE.Group();
+    torso.position.set(0, 1.06, 0);
+    body.add(torso);
+
+    add(torso, g.torso, armorMat, 0, 0.3, 0);
+    add(torso, g.vest, vestMat, 0, 0.32, 0);
+    // chest pouches
+    add(torso, g.pouch, darkMat, -0.2, 0.26, 0.24);
+    add(torso, g.pouch, darkMat, 0, 0.26, 0.24);
+    add(torso, g.pouch, darkMat, 0.2, 0.26, 0.24);
+    // backpack
+    add(torso, g.pack, darkMat, 0, 0.34, -0.29);
+    // shoulder pads
+    add(torso, g.shoulder, vestMat, -0.37, 0.53, 0);
+    add(torso, g.shoulder, vestMat, 0.37, 0.53, 0);
+
+    // head (all parts marked 'head' for headshots)
+    const head = new THREE.Group();
+    head.position.set(0, 0.68, 0);
+    torso.add(head);
+    add(head, g.head, darkMat, 0, 0.02, 0, 'head');
+    add(head, g.helmet, helmetMat, 0, 0.075, 0, 'head');
+    add(head, g.helmetRim, helmetMat, 0, 0.035, 0, 'head');
+    add(head, g.visor, visorMat, 0, 0.02, 0.145, 'head');
+
+    // arms
+    const armL = new THREE.Group();
+    armL.position.set(-0.39, 0.49, 0.02);
+    torso.add(armL);
+    add(armL, g.upperArm, armorMat, 0, -0.17, 0);
+    const foreL = new THREE.Group();
+    foreL.position.set(0, -0.34, 0);
+    armL.add(foreL);
+    add(foreL, g.foreArm, armorMat, 0, -0.16, 0);
+    add(foreL, g.glove, darkMat, 0, -0.35, 0);
+
+    const armR = new THREE.Group();
+    armR.position.set(0.39, 0.49, 0.02);
+    torso.add(armR);
+    add(armR, g.upperArm, armorMat, 0, -0.17, 0);
+    const foreR = new THREE.Group();
+    foreR.position.set(0, -0.34, 0);
+    armR.add(foreR);
+    add(foreR, g.foreArm, armorMat, 0, -0.16, 0);
+    add(foreR, g.glove, darkMat, 0, -0.35, 0);
+
+    // rifle held across the chest
+    const gunG = new THREE.Group();
+    gunG.position.set(0.18, 0.24, 0.34);
+    torso.add(gunG);
+    add(gunG, g.gunBody, gunMat, 0, 0, 0);
+    add(gunG, g.gunStock, gunMat, 0, -0.01, -0.34);
+    add(gunG, g.gunBarrel, gunMat, 0, 0.01, 0.42);
+    add(gunG, g.gunGuard, darkMat, 0, -0.01, 0.24);
+    add(gunG, g.gunMag, darkMat, 0, -0.13, 0.03);
+    add(gunG, g.gunOptic, darkMat, 0, 0.085, 0.02);
+
+    group.traverse((o) => {
+      if (o.isMesh) {
+        o.userData.botId = this.id;
+        if (!o.userData.part) o.userData.part = 'body';
+        o.castShadow = true;
+      }
+    });
+
+    this.rig = { body, torso, head, legL, legR, shinL, shinR, armL, armR, foreL, foreR, gunG };
+    this._resetPose();
 
     group.visible = false;
     group.userData.botId = this.id;
@@ -130,11 +239,30 @@ export class Bot {
     this.scene = scene;
   }
 
+  _resetPose() {
+    const r = this.rig;
+    r.body.position.set(0, 0, 0);
+    r.body.rotation.set(0, 0, 0);
+    r.torso.rotation.set(0, 0, 0);
+    r.head.rotation.set(0, 0, 0);
+    r.legL.rotation.set(0, 0, 0);
+    r.legR.rotation.set(0, 0, 0);
+    r.shinL.rotation.set(0, 0, 0);
+    r.shinR.rotation.set(0, 0, 0);
+    r.armL.rotation.set(-0.9, 0, 0.22);
+    r.armR.rotation.set(-0.8, 0, -0.22);
+    r.foreL.rotation.set(-0.85, 0, 0);
+    r.foreR.rotation.set(-0.9, 0, 0);
+    r.gunG.position.set(0.18, 0.24, 0.34);
+  }
+
   spawn(pos) {
     this.pos.copy(pos);
     this.pos.y = 0;
     this.hp = this.maxHp;
     this.dead = false;
+    this.dying = false;
+    this.deathT = 0;
     this.state = 'roam';
     this.path = [];
     this.pathIdx = 0;
@@ -151,9 +279,12 @@ export class Bot {
     this.strafeTimer = 0;
     this.strafeDir = Math.random() < 0.5 ? 1 : -1;
     this.hitFlash = 0;
+    this.flinch = 0;
     this.walkPhase = Math.random() * 6;
     this.firedRecently = 0;
     this.respawnTimer = 0;
+    this._resetPose();
+    this.rig.gunG.scale.z = this.sniper ? 1.35 : 1;
     this.mesh.visible = true;
     this.mesh.rotation.set(0, this.yaw, 0);
     this.mesh.position.set(this.pos.x, 0, this.pos.z);
@@ -164,10 +295,39 @@ export class Bot {
   die() {
     if (this.dead) return;
     this.dead = true;
-    this.respawnTimer = 3;
-    this.mesh.visible = false;
+    this.dying = true;
+    this.deathT = 0;
+    this.fallDir = Math.random() < 0.5 ? 1 : -1;
+    this.respawnTimer = 3.2;
     this.path = [];
     this.coverTarget = null;
+  }
+
+  _updateDeath(dt) {
+    if (!this.dying) return;
+    this.deathT += dt;
+    const k = Math.min(1, this.deathT / 0.62);
+    const e = 1 - Math.pow(1 - k, 2);
+    const r = this.rig;
+    // collapse backward/forward around the feet
+    this.mesh.rotation.x = this.fallDir * e * 1.42;
+    this.mesh.rotation.z = (1 - e) * 0.12 * this.fallDir;
+    this.mesh.position.set(this.pos.x, 0.1 * e, this.pos.z);
+    // limbs go slack
+    r.legL.rotation.x = -0.35 * e;
+    r.legR.rotation.x = 0.25 * e;
+    r.armL.rotation.z = 0.22 + 1.15 * e;
+    r.armR.rotation.z = -0.22 - 1.0 * e;
+    r.armL.rotation.x = -0.9 + 0.5 * e;
+    r.armR.rotation.x = -0.8 + 0.4 * e;
+    r.head.rotation.x = 0.35 * e;
+    r.torso.rotation.x = 0.15 * e;
+    // sink into the ground and disappear just before respawn
+    if (this.deathT > 1.9) {
+      const sink = this.deathT - 1.9;
+      this.mesh.position.y = 0.1 * e - sink * 0.45;
+      if (sink > 0.55) this.mesh.visible = false;
+    }
   }
 
   /** Returns true when the bot died from this hit. */
@@ -175,9 +335,9 @@ export class Bot {
     if (this.dead) return false;
     this.hp -= amount;
     this.hitFlash = 0.14;
+    this.flinch = Math.min(0.26, this.flinch + 0.14 + amount * 0.001);
     this.reactTimer = Math.min(this.reactTimer, 0.05);
     if (fromPos) {
-      // face the shooter
       const dx = fromPos.x - this.pos.x;
       const dz = fromPos.z - this.pos.z;
       if (dx * dx + dz * dz > 0.01) this.yaw = Math.atan2(dx, dz);
@@ -192,12 +352,12 @@ export class Bot {
 
   /**
    * @param {number} dt
-   * @param {Game} game  exposes player, world, nav, hasLOS(), moveBot(), raycastWorld(),
-   *                     damagePlayer(), findCover(), onBotShot()...
+   * @param {Game} game
    */
   update(dt, game) {
     if (this.dead) {
       this.respawnTimer -= dt;
+      this._updateDeath(dt);
       return;
     }
 
@@ -208,11 +368,12 @@ export class Bot {
       this.hitFlash -= dt;
       const k = Math.max(0, this.hitFlash / 0.14);
       this.mats.armorMat.emissive.setHex(0xff3030);
-      this.mats.armorMat.emissiveIntensity = k * 1.4;
+      this.mats.armorMat.emissiveIntensity = k * 1.6;
     } else if (this.mats.armorMat.emissiveIntensity !== 0) {
       this.mats.armorMat.emissive.setHex(0x000000);
       this.mats.armorMat.emissiveIntensity = 0;
     }
+    if (this.flinch > 0) this.flinch = Math.max(0, this.flinch - dt);
     if (this.firedRecently > 0) this.firedRecently -= dt;
 
     // ---- perception ----
@@ -254,7 +415,6 @@ export class Bot {
     const hurt = this.hp < this.maxHp * 0.32 || this.reloadTimer > 0;
 
     if (hurt && !this.sniper) {
-      // seek cover, then hold
       this.state = 'cover';
       this.coverTimer -= dt;
       if (this.coverTimer <= 0 || !this.coverTarget) {
@@ -282,10 +442,8 @@ export class Bot {
       }
       const nx = dx / dist;
       const nz = dz / dist;
-      // strafe perpendicular to the player
       moveX += -nz * this.strafeDir;
       moveZ += nx * this.strafeDir;
-      // keep a preferred range
       if (dist > this.diff.preferRange + 5) {
         moveX += nx * 0.9;
         moveZ += nz * 0.9;
@@ -318,7 +476,6 @@ export class Bot {
       const moved = game.moveBot(this, moveX * step, moveZ * step);
       this.walkPhase += speed * dt * 2.4;
       if (!moved) {
-        // stuck: try sliding sideways, and repath soon
         if (!game.moveBot(this, -moveZ * step * this.strafeDir, moveX * step * this.strafeDir)) {
           this.strafeDir = -this.strafeDir;
           this.repathTimer = Math.min(this.repathTimer, 0.15);
@@ -335,14 +492,34 @@ export class Bot {
     } else if (this.moving) {
       targetYaw = Math.atan2(moveX, moveZ);
     }
-    let diff = targetYaw - this.yaw;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    this.yaw += diff * Math.min(1, 9 * dt);
+    let diffYaw = targetYaw - this.yaw;
+    while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+    while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+    this.yaw += diffYaw * Math.min(1, 9 * dt);
 
-    // ---- mesh sync ----
-    const bob = this.moving ? Math.abs(Math.sin(this.walkPhase)) * 0.045 : 0;
-    this.mesh.position.set(this.pos.x, bob, this.pos.z);
+    // ---- mesh sync + procedural animation ----
+    const r = this.rig;
+    const bob = this.moving ? Math.abs(Math.sin(this.walkPhase)) * 0.045 : Math.sin(game.time * 1.8 + this.id) * 0.008;
+    const swing = this.moving ? Math.sin(this.walkPhase) * 0.62 : 0;
+    r.body.position.y = bob;
+    r.legL.rotation.x = swing;
+    r.legR.rotation.x = -swing;
+    r.shinL.rotation.x = this.moving ? Math.max(0, -swing) * 0.7 : 0;
+    r.shinR.rotation.x = this.moving ? Math.max(0, swing) * 0.7 : 0;
+    r.armL.rotation.x = -0.9 + swing * 0.07;
+    r.armR.rotation.x = -0.8 - swing * 0.07;
+    // upright rifle while moving, shouldered when engaging
+    const aim = this.los && this.reactTimer <= 0 ? 1 : 0;
+    r.gunG.position.z = 0.34 + aim * 0.08;
+    r.gunG.position.y = 0.24 + aim * 0.04;
+    // hit flinch: torso/head jerk back
+    const fl = this.flinch > 0 ? this.flinch / 0.26 : 0;
+    r.torso.rotation.x = -0.38 * fl;
+    r.torso.rotation.z = Math.sin(this.flinch * 60) * 0.14 * fl;
+    r.head.rotation.x = -0.2 * fl;
+    r.head.rotation.y = this.los ? Math.sin(game.time * 1.2 + this.id) * 0.08 : 0;
+
+    this.mesh.position.set(this.pos.x, 0, this.pos.z);
     this.mesh.rotation.y = this.yaw;
   }
 
@@ -364,6 +541,8 @@ export class Bot {
     this.fireTimer = (sniper ? 2.5 + Math.random() * 0.8 : (1 / this.diff.fireRate) * (0.85 + Math.random() * 0.35));
     this.ammo--;
     this.firedRecently = 1.6;
+    // recoil kick on the rifle pose
+    this.flinch = Math.min(0.26, this.flinch + (sniper ? 0.18 : 0.06));
 
     _dir.copy(target).sub(eye).normalize();
     const spreadBase = (1 - this.diff.accuracy) * (sniper ? 0.07 : 0.16);
@@ -375,7 +554,6 @@ export class Bot {
     const maxDist = sniper ? 150 : 70;
     const wallDist = game.raycastWorld(eye, _dir, maxDist);
 
-    // closest approach from the shot ray to the player's chest point
     _tmp.copy(target).sub(eye);
     const along = _tmp.dot(_dir);
     let hit = false;

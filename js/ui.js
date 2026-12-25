@@ -2,11 +2,14 @@ import { MODES, MODE_IDS } from './game.js';
 import { MAP_DEFS, MAP_IDS } from './maps.js';
 import { WEAPONS, SKINS, getSkin } from './weapons.js';
 import { DIFFICULTIES } from './ai.js';
+import { SWAS_MODES } from './swas.js';
 
 const PROFILE_KEY = 'vortexops.profile.v1';
 const LB_KEY = 'vortexops.lb.v1';
+const SETTINGS_KEY = 'vortexops.settings.v1';
 const DIFF_IDS = ['rookie', 'veteran', 'nightmare'];
 const PRIMARY_IDS = ['ar', 'shotgun', 'sniper'];
+const SERVER_NAMES = { eu: 'EU-WEST #1', us: 'US-EAST #1', asia: 'ASIA-SG #1' };
 
 // simulated world ranking (merged with local scores on the Global tab)
 const SIM_GLOBAL = [
@@ -47,6 +50,27 @@ function saveProfile(profile) {
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (err) { /* storage disabled */ }
 }
 
+function loadSettings() {
+  const def = { swas: 'auto', sens: 1, volume: 0.42, server: 'eu' };
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return def;
+    const s = JSON.parse(raw);
+    return {
+      swas: SWAS_MODES.includes(s.swas) ? s.swas : 'auto',
+      sens: Number.isFinite(s.sens) ? Math.max(0.4, Math.min(2.2, s.sens)) : 1,
+      volume: Number.isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.42,
+      server: SERVER_NAMES[s.server] ? s.server : 'eu',
+    };
+  } catch (err) {
+    return def;
+  }
+}
+
+function saveSettings(settings) {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (err) { /* storage disabled */ }
+}
+
 function loadLb() {
   try {
     const raw = localStorage.getItem(LB_KEY);
@@ -83,7 +107,10 @@ export function initPortal(game, audio) {
 
   let profile = loadProfile();
   let lb = loadLb();
+  let settings = loadSettings();
   let lbTab = 'global';
+  let currentTab = 'play';
+  let radarOn = true;
   const sel = {
     mode: 'ffa',
     map: 'complex',
@@ -101,7 +128,91 @@ export function initPortal(game, audio) {
     for (const k of Object.keys(screens)) {
       if (screens[k]) screens[k].classList.toggle('hidden', k !== name);
     }
-    if (name !== 'none' && overlay) overlay.scrollTop = 0;
+  }
+
+  // ---------------- tabs ----------------
+  function setTab(name) {
+    currentTab = name;
+    document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.dataset.tabPanel === name));
+    if (name === 'play') setTimeout(() => game._resize(), 40);
+  }
+
+  function bindTabs() {
+    const nav = $('topnav');
+    if (nav) {
+      nav.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tab]');
+        if (!b) return;
+        audio.uiClick();
+        setTab(b.dataset.tab);
+      });
+    }
+    const brand = $('brand-home');
+    if (brand) {
+      brand.addEventListener('click', (e) => {
+        e.preventDefault();
+        setTab('play');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+  }
+
+  // ---------------- sidebar: quick loadout + server + rating ----------------
+  function renderQuickLoadout() {
+    const wrap = $('quick-loadout');
+    if (!wrap) return;
+    wrap.querySelectorAll('[data-loadout]').forEach((b) => b.classList.toggle('active', b.dataset.loadout === sel.primary));
+  }
+
+  function bindQuickLoadout() {
+    const wrap = $('quick-loadout');
+    if (!wrap) return;
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-loadout]');
+      if (!b) return;
+      const id = b.dataset.loadout;
+      sel.primary = id;
+      profile.primary = id;
+      saveProfile(profile);
+      audio.uiClick();
+      applySettings();
+      game.quickLoadout(id);
+      renderQuickLoadout();
+      renderLoadout();
+      renderStart();
+    });
+  }
+
+  game.onLoadoutChange = (id) => {
+    sel.primary = id;
+    renderQuickLoadout();
+    renderLoadout();
+    renderStart();
+  };
+
+  function renderServer() {
+    const selEl = $('server-select');
+    if (selEl) selEl.value = settings.server;
+  }
+
+  function bindServer() {
+    const selEl = $('server-select');
+    if (!selEl) return;
+    selEl.addEventListener('change', () => {
+      settings.server = SERVER_NAMES[selEl.value] ? selEl.value : 'eu';
+      saveSettings(settings);
+      applySettings();
+      audio.uiClick();
+    });
+  }
+
+  function updateRating() {
+    const el = $('rating-badge');
+    if (!el) return;
+    const best = lb.reduce((m, e) => Math.max(m, e.score || 0), 0);
+    const rating = 1000 + Math.floor(profile.points * 0.6 + best * 0.25);
+    el.textContent = String(rating);
   }
 
   // ---------------- settings pills ----------------
@@ -142,6 +253,9 @@ export function initPortal(game, audio) {
     game.settings.secondary = 'pistol';
     game.settings.skin = profile.skin;
     game.settings.name = profile.name;
+    game.settings.sensitivity = settings.sens;
+    game.settings.serverRegion = settings.server;
+    game.audio.setVolume(settings.volume);
   }
 
   function bindStart() {
@@ -165,6 +279,7 @@ export function initPortal(game, audio) {
         audio.uiClick();
         game.setPreview(sel.map);
         renderStart();
+        renderMapCards();
       });
     }
     const diffEl = $('start-difficulty');
@@ -179,7 +294,7 @@ export function initPortal(game, audio) {
     }
   }
 
-  // ---------------- mode cards ----------------
+  // ---------------- mode + map cards ----------------
   function renderModeCards() {
     const wrap = $('mode-cards');
     if (!wrap) return;
@@ -208,6 +323,34 @@ export function initPortal(game, audio) {
     });
   }
 
+  function renderMapCards() {
+    const wrap = $('map-cards');
+    if (!wrap) return;
+    wrap.innerHTML = MAP_IDS.map((id) => {
+      const m = MAP_DEFS[id];
+      return `
+        <button type="button" class="mode-card map-card${sel.map === id ? ' active' : ''}" data-map="${id}" style="--map-accent:${m.accent}">
+          <span class="mode-top"><h3>${esc(m.name)}</h3><span class="mode-badge">${esc(m.tag)}</span></span>
+          <p>${esc(m.desc)}</p>
+          <span class="mode-pick">▶ PREVIEWING</span>
+        </button>`;
+    }).join('');
+  }
+
+  function bindMapCards() {
+    const wrap = $('map-cards');
+    if (!wrap) return;
+    wrap.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-map]');
+      if (!card) return;
+      sel.map = card.dataset.map;
+      audio.uiClick();
+      game.setPreview(sel.map);
+      renderMapCards();
+      renderStart();
+    });
+  }
+
   // ---------------- arsenal: loadout + weapons + skins ----------------
   function renderLoadout() {
     const pEl = $('loadout-primary');
@@ -221,6 +364,7 @@ export function initPortal(game, audio) {
       sEl.innerHTML = `<button type="button" class="pill active" disabled>${WEAPONS.pistol.name}</button>`;
     }
     renderWeaponList();
+    renderQuickLoadout();
   }
 
   function renderWeaponList() {
@@ -283,7 +427,6 @@ export function initPortal(game, audio) {
     const el = $('skin-msg');
     if (!el) return;
     el.textContent = text || '';
-    if (text) el.dataset.msg = text;
     clearTimeout(skinMsg._t);
     if (text) skinMsg._t = setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 3200);
   }
@@ -337,6 +480,7 @@ export function initPortal(game, audio) {
         skinMsg(`Not enough points. You need ${skin.cost - profile.points} more PTS.`);
       }
       renderSkins();
+      updateRating();
       applySettings();
     });
   }
@@ -382,46 +526,73 @@ export function initPortal(game, audio) {
     if (f) f.addEventListener('click', () => { lbTab = 'friends'; audio.uiClick(); renderLb(); });
   }
 
-  // ---------------- top bar toggles ----------------
-  function setupTopbar() {
-    const btnHud = $('btn-hud');
-    const btnRadar = $('btn-radar');
+  // ---------------- settings: SWAS + sliders + audio/fullscreen ----------------
+  function updateSwasUi() {
+    const s = game.swas;
+    if (!s) return;
+    const status = $('swas-status');
+    if (status) status.textContent = `SWAS: ${s.describe()}`;
+    document.querySelectorAll('#swas-modes [data-swas]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.swas === s.mode);
+    });
+  }
+
+  function bindSettings() {
+    const swasWrap = $('swas-modes');
+    if (swasWrap) {
+      swasWrap.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-swas]');
+        if (!b) return;
+        settings.swas = b.dataset.swas;
+        saveSettings(settings);
+        audio.uiClick();
+        if (game.swas) game.swas.setMode(settings.swas);
+        updateSwasUi();
+      });
+    }
+    const sens = $('sens-range');
+    const sensVal = $('sens-val');
+    if (sens) {
+      sens.value = String(settings.sens);
+      if (sensVal) sensVal.textContent = `${Number(settings.sens).toFixed(2)}×`;
+      sens.addEventListener('input', () => {
+        settings.sens = Number(sens.value);
+        if (sensVal) sensVal.textContent = `${settings.sens.toFixed(2)}×`;
+        saveSettings(settings);
+        applySettings();
+      });
+    }
+    const vol = $('vol-range');
+    const volVal = $('vol-val');
+    if (vol) {
+      vol.value = String(settings.volume);
+      if (volVal) volVal.textContent = `${Math.round(settings.volume * 100)}%`;
+      vol.addEventListener('input', () => {
+        settings.volume = Number(vol.value);
+        if (volVal) volVal.textContent = `${Math.round(settings.volume * 100)}%`;
+        saveSettings(settings);
+        audio.setVolume(settings.volume);
+      });
+    }
+
     const btnMute = $('btn-mute');
     const btnFs = $('btn-fs');
-
-    let hudOn = true;
-    let radarOn = true;
-
-    const setHud = (on) => {
-      hudOn = on;
-      if (btnHud) {
-        btnHud.textContent = `FPS/PING: ${on ? 'ON' : 'OFF'}`;
-        btnHud.classList.toggle('on', on);
-      }
-      const perf = $('perf') || game.dom.perf;
-      if (perf) perf.classList.toggle('hidden', !on);
+    const setMuteUi = () => {
+      if (!btnMute) return;
+      const on = !audio.muted;
+      btnMute.textContent = `AUDIO: ${on ? 'ON' : 'OFF'}`;
+      btnMute.classList.toggle('on', on);
     };
-    const setRadar = (on) => {
-      radarOn = on;
-      if (btnRadar) {
-        btnRadar.textContent = `RADAR: ${on ? 'ON' : 'OFF'}`;
-        btnRadar.classList.toggle('on', on);
-      }
-      const wrap = $('radar-wrap') || game.dom['radar-wrap'];
-      if (wrap) wrap.classList.toggle('hidden', !on);
-    };
-    const setMute = (on) => {
-      // on = audio enabled
-      game.audio.setMuted(!on);
-      if (btnMute) {
-        btnMute.textContent = `AUDIO: ${on ? 'ON' : 'OFF'}`;
-        btnMute.classList.toggle('on', on);
-      }
-    };
-
-    if (btnHud) btnHud.addEventListener('click', () => { audio.uiClick(); setHud(!hudOn); });
-    if (btnRadar) btnRadar.addEventListener('click', () => { audio.uiClick(); setRadar(!radarOn); });
-    if (btnMute) btnMute.addEventListener('click', () => { audio.init(); audio.resume(); setMute(game.audio.muted); audio.uiClick(); });
+    if (btnMute) {
+      btnMute.addEventListener('click', () => {
+        audio.init();
+        audio.resume();
+        audio.setMuted(!audio.muted);
+        setMuteUi();
+        audio.uiClick();
+      });
+      setMuteUi();
+    }
 
     const vp = $('viewport');
     if (btnFs && vp) {
@@ -430,11 +601,8 @@ export function initPortal(game, audio) {
       } else {
         btnFs.addEventListener('click', () => {
           audio.uiClick();
-          if (document.fullscreenElement) {
-            document.exitFullscreen().catch(() => {});
-          } else {
-            vp.requestFullscreen().catch(() => {});
-          }
+          if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+          else vp.requestFullscreen().catch(() => {});
         });
         document.addEventListener('fullscreenchange', () => {
           const on = !!document.fullscreenElement;
@@ -447,13 +615,24 @@ export function initPortal(game, audio) {
 
     document.addEventListener('keydown', (e) => {
       if (e.code === 'KeyM' && !e.repeat) {
-        setRadar(!radarOn);
+        radarOn = !radarOn;
+        const wrap = $('radar-wrap') || game.dom['radar-wrap'];
+        if (wrap) wrap.classList.toggle('hidden', !radarOn);
       }
     });
+  }
 
-    setHud(true);
-    setRadar(true);
-    setMute(!game.audio.muted);
+  // ---------------- live badge + SWAS status ----------------
+  function bindLiveBadge() {
+    const el = $('live-fps');
+    const badge = $('live-badge');
+    setInterval(() => {
+      if (!el) return;
+      const fps = Math.max(0, Math.round(game.fps || 0));
+      el.textContent = `LIVE — ${fps} FPS`;
+      if (badge) badge.classList.toggle('warn', fps > 0 && fps < 40);
+    }, 500);
+    if (game.swas) game.swas.onUpdate = () => updateSwasUi();
   }
 
   // ---------------- match flow ----------------
@@ -522,13 +701,14 @@ export function initPortal(game, audio) {
   // ---------------- game callbacks ----------------
   game.onStateChange = (state) => {
     if (state === 'menu') showScreen('start');
-    else if (state === 'armed' || state === 'playing') showScreen('none');
-    else if (state === 'paused') showScreen('pause');
+    else if (state === 'armed' || state === 'playing') {
+      showScreen('none');
+      if (currentTab !== 'play') setTab('play');
+    } else if (state === 'paused') showScreen('pause');
     // 'ended' is shown by onEnd once results are ready
   };
 
   game.onEnd = (result) => {
-    // save local entry + reward points
     lb.unshift({
       name: profile.name || 'PLAYER',
       score: result.score,
@@ -543,6 +723,7 @@ export function initPortal(game, audio) {
     saveProfile(profile);
     renderLb();
     renderSkins();
+    updateRating();
     showEndScreen(result);
   };
 
@@ -557,19 +738,34 @@ export function initPortal(game, audio) {
     skinCol.appendChild(msg);
   }
 
+  bindTabs();
   bindStart();
   bindModeCards();
+  bindMapCards();
+  bindQuickLoadout();
+  bindServer();
   bindLoadout();
   bindSkins();
   bindLb();
+  bindSettings();
   bindFlow();
-  setupTopbar();
+  bindLiveBadge();
 
+  renderServer();
+  renderQuickLoadout();
   renderStart();
   renderModeCards();
+  renderMapCards();
   renderLoadout();
   renderSkins();
   renderLb();
+  updateRating();
+
+  // apply saved settings to the engine
   applySettings();
+  audio.setVolume(settings.volume);
+  if (game.swas) game.swas.setMode(settings.swas, false);
+  updateSwasUi();
   showScreen('start');
+  setTab('play');
 }

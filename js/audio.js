@@ -39,6 +39,13 @@ export class AudioFX {
     if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
   }
 
+  setVolume(v) {
+    const val = Math.max(0, Math.min(1, Number(v)));
+    if (!Number.isFinite(val)) return;
+    this.volume = val;
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+  }
+
   _noise(dur, vol, type, f0, f1, delay = 0, q = 1) {
     if (!this.ctx || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime + delay;
@@ -154,8 +161,22 @@ export class AudioFX {
   }
 
   // ---------- Feedback ----------
+  // Crisp metallic tick on body hits, bright two-tone chime on headshots.
   hit(head = false) {
-    this._tone('triangle', head ? 1900 : 1450, head ? 1250 : 900, 0.05, 0.2, 0);
+    if (head) {
+      this._tone('sine', 2150, 2150, 0.055, 0.15, 0);
+      this._tone('sine', 3200, 3200, 0.13, 0.13, 0.04);
+      this._tone('triangle', 1600, 1600, 0.04, 0.08, 0);
+      this._noise(0.03, 0.12, 'highpass', 5200, 4200, 0, 1);
+    } else {
+      this._noise(0.035, 0.16, 'bandpass', 3300, 2400, 0, 2.4);
+      this._tone('triangle', 1500, 1150, 0.045, 0.14, 0);
+    }
+  }
+
+  headshot() {
+    this._tone('sine', 2150, 2150, 0.055, 0.16, 0);
+    this._tone('sine', 3200, 3200, 0.14, 0.14, 0.04);
   }
 
   kill() {

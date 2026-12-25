@@ -4,248 +4,339 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VORTEX OPS — Zero Hour | Tactical Arena FPS</title>
-  <meta name="description" content="VORTEX OPS: Zero Hour — a free 3D browser FPS. Three arenas, five modes, smart bots, radar, weapon skins and leaderboards. No install, no account.">
+  <meta name="description" content="VORTEX OPS: Zero Hour — a free 3D browser FPS with photoreal PBR arenas, a tactical HUD, smart bots, weapon skins and the SWAS adaptive graphics engine. No install, no account.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305070a'/%3E%3Cpath d='M6 8l10 17L26 8h-5l-5 9-5-9z' fill='%23b6ff3c'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
     }
   }
   </script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#top" aria-label="Vortex Ops home">
+    <a class="brand" href="#top" id="brand-home" aria-label="Vortex Ops home">
       <span class="brand-mark">V</span>
       <span class="brand-text">VORTEX<span>OPS</span></span>
       <em class="brand-tag">ZERO HOUR</em>
     </a>
-    <div class="topbar-actions">
-      <button class="chip on" id="btn-hud" type="button" title="Show or hide the FPS / ping counter">FPS/PING: ON</button>
-      <button class="chip on" id="btn-radar" type="button" title="Show or hide the tactical mini-radar">RADAR: ON</button>
-      <button class="chip on" id="btn-mute" type="button" title="Mute or unmute game audio">AUDIO: ON</button>
-      <button class="chip" id="btn-fs" type="button" title="Toggle fullscreen for the game screen">FULLSCREEN</button>
+    <nav class="topnav" id="topnav" aria-label="Main sections">
+      <button type="button" class="nav-tab active" data-tab="play">PLAY NOW</button>
+      <button type="button" class="nav-tab" data-tab="weapons">WEAPONS</button>
+      <button type="button" class="nav-tab" data-tab="maps">MAPS</button>
+      <button type="button" class="nav-tab" data-tab="leaderboards">LEADERBOARDS</button>
+      <button type="button" class="nav-tab" data-tab="settings">SETTINGS</button>
+    </nav>
+    <div class="live-badge" id="live-badge" title="Live engine status">
+      <i class="live-dot"></i><span id="live-fps">LIVE — 60 FPS</span>
     </div>
   </header>
 
   <main id="top">
-    <section class="stage">
-      <div class="viewport" id="viewport" data-state="menu">
-        <canvas id="game" aria-label="Vortex Ops game view"></canvas>
-
-        <div class="hud" id="hud" aria-hidden="true">
-          <div class="hud-tl">
-            <div class="hp">
-              <span class="hud-label">HP</span>
-              <div class="hp-bar"><i id="hp-fill"></i></div>
-              <span class="hp-val" id="hp-text">100</span>
-            </div>
-            <div class="kit-row">
-              <span class="kit" id="medkit">MEDKIT ×2</span>
-              <span class="kit" id="grenade">FRAG ×2</span>
+    <!-- ==================== PLAY NOW ==================== -->
+    <section class="tab-panel active" data-tab-panel="play">
+      <div class="play-layout">
+        <aside class="side-panel" aria-label="Quick setup">
+          <div class="side-card">
+            <h4 class="side-title">Quick loadout</h4>
+            <div class="quick-loadout" id="quick-loadout">
+              <button type="button" class="ql-btn active" data-loadout="ar"><b>Assault</b><span>VK-7 Rifle</span></button>
+              <button type="button" class="ql-btn" data-loadout="sniper"><b>Sniper</b><span>Longbow Rail</span></button>
+              <button type="button" class="ql-btn" data-loadout="shotgun"><b>Close-Quarter</b><span>Breacher SG</span></button>
             </div>
           </div>
 
-          <div class="hud-tc">
-            <div class="mode-line"><span id="mode-label">Free-For-All</span><span class="sep">•</span><span id="arena-label">Abandoned Complex</span></div>
-            <div class="score-line"><span id="score-text">0 / 20</span><span class="sep">•</span><span id="timer-text">5:00</span></div>
-            <div class="announce" id="announce"></div>
-          </div>
-
-          <div class="hud-tr">
-            <div class="perf" id="perf"><span id="fps-text">60 FPS</span><span class="sep">|</span><span id="ping-text">18 MS</span></div>
-            <div class="killfeed" id="killfeed"></div>
-          </div>
-
-          <div class="hud-bl">
-            <div class="radar-wrap" id="radar-wrap">
-              <canvas id="radar" width="176" height="176"></canvas>
+          <div class="side-card">
+            <h4 class="side-title">Current server</h4>
+            <div class="server-row">
+              <span class="server-dot"></span>
+              <select id="server-select" class="server-select" aria-label="Server region">
+                <option value="eu">EU-WEST #1</option>
+                <option value="us">US-EAST #1</option>
+                <option value="asia">ASIA-SG #1</option>
+              </select>
+            </div>
+            <div class="rating-row">
+              <span class="rating-label">Leaderboard rating</span>
+              <span class="rating-badge" id="rating-badge">1450</span>
             </div>
           </div>
 
-          <div class="hud-br">
-            <div class="weapon-name" id="weapon-name">VK-7 Assault Rifle</div>
-            <div class="ammo"><span id="ammo-text">30</span><small id="ammo-reserve">/ 120</small></div>
-            <div class="reload-wrap" id="reload-wrap"><i id="reload-fill"></i></div>
-            <div class="weapon-slots" id="weapon-slots"></div>
+          <div class="side-card">
+            <h4 class="side-title">Controls</h4>
+            <ul class="side-controls">
+              <li><kbd>WASD</kbd><span>Move</span></li>
+              <li><kbd>Space</kbd><span>Jump</span></li>
+              <li><kbd>C</kbd><span>Crouch</span></li>
+              <li><kbd>Shift</kbd><span>Sprint</span></li>
+              <li><kbd>Left Click</kbd><span>Fire</span></li>
+              <li><kbd>Right Click</kbd><span>ADS</span></li>
+              <li><kbd>G</kbd><span>Grenade</span></li>
+              <li><kbd>H</kbd><span>Medkit</span></li>
+              <li><kbd>1-3 / Wheel</kbd><span>Switch</span></li>
+            </ul>
           </div>
+        </aside>
 
-          <div class="crosshair" id="crosshair"><i class="ch t"></i><i class="ch b"></i><i class="ch l"></i><i class="ch r"></i><i class="ch dot"></i></div>
-          <div class="hitmarker" id="hitmarker"></div>
-          <div class="dmg-ring" id="dmg-ring"></div>
-          <div class="hurt" id="hurt"></div>
-          <div class="scope" id="scope"><i class="s-h"></i><i class="s-v"></i></div>
-        </div>
+        <div class="stage">
+          <div class="viewport" id="viewport" data-state="menu">
+            <canvas id="game" aria-label="Vortex Ops game view"></canvas>
 
-        <div class="overlay" id="overlay">
-          <div class="screen" id="screen-start">
-            <div class="screen-head">
-              <p class="eyebrow">Tactical Arena FPS · Browser · Free</p>
-              <h1>VORTEX<span>OPS</span> <em>Zero Hour</em></h1>
-              <p class="sub">Choose a mode, an arena and a bot difficulty. Then hit DEPLOY to lock your mouse and drop in.</p>
-            </div>
-            <div class="setup-grid">
-              <div class="setup-block">
-                <h4>Mode</h4>
-                <div class="pill-row" id="start-modes"></div>
+            <div class="hud" id="hud" aria-hidden="true">
+              <div class="hud-tl">
+                <div class="radar-wrap" id="radar-wrap">
+                  <canvas id="radar" width="176" height="176"></canvas>
+                  <span class="radar-label">TAC RADAR</span>
+                </div>
               </div>
-              <div class="setup-block">
-                <h4>Arena</h4>
-                <div class="pill-row" id="start-maps"></div>
+
+              <div class="hud-tc">
+                <div class="perf" id="perf"><span id="fps-text">60 FPS</span><span class="sep">/</span><span id="ping-text">18 MS</span></div>
+                <div class="score-line"><span id="score-text">0 / 20</span><span class="sep">•</span><span id="timer-text">5:00</span></div>
+                <div class="mode-line"><span class="arena-name" id="arena-label">Abandoned Complex</span></div>
+                <div class="announce" id="announce"></div>
               </div>
-              <div class="setup-block">
-                <h4>Bot difficulty</h4>
-                <div class="pill-row" id="start-difficulty"></div>
+
+              <div class="hud-tr">
+                <div class="killfeed" id="killfeed"></div>
+              </div>
+
+              <div class="hud-bl">
+                <div class="mode-tag" id="mode-label">FREE-FOR-ALL</div>
+                <div class="vital hp">
+                  <span class="v-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg></span>
+                  <div class="v-bar"><i id="hp-fill"></i></div>
+                  <span class="v-val" id="hp-text">100</span>
+                  <span class="v-tag">HP</span>
+                </div>
+                <div class="vital ap">
+                  <span class="v-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z"/></svg></span>
+                  <div class="v-bar"><i id="ap-fill"></i></div>
+                  <span class="v-val" id="ap-text">100</span>
+                  <span class="v-tag">AP</span>
+                </div>
+                <div class="kit-row">
+                  <span class="kit" id="medkit">MEDKIT ×2</span>
+                  <span class="kit" id="grenade">FRAG ×2</span>
+                </div>
+              </div>
+
+              <div class="hud-br">
+                <div class="weapon-name" id="weapon-name">VK-7 Assault Rifle</div>
+                <div class="ammo-row">
+                  <div class="ammo"><span id="ammo-text">30</span><small id="ammo-reserve">/ 120</small></div>
+                  <div class="ammo-side">
+                    <div class="bullet-icons" id="ammo-icons"></div>
+                    <span class="kit" id="tactical-count">FRAG ×2</span>
+                  </div>
+                </div>
+                <div class="reload-wrap" id="reload-wrap"><i id="reload-fill"></i></div>
+                <div class="weapon-slots" id="weapon-slots"></div>
+              </div>
+
+              <div class="crosshair" id="crosshair"><i class="ch t"></i><i class="ch b"></i><i class="ch l"></i><i class="ch r"></i><i class="ch dot"></i></div>
+              <div class="hitmarker" id="hitmarker"></div>
+              <div class="dmg-ring" id="dmg-ring"></div>
+              <div class="hurt" id="hurt"></div>
+              <div class="scope" id="scope"><i class="s-h"></i><i class="s-v"></i></div>
+            </div>
+
+            <div class="overlay" id="overlay">
+              <div class="screen" id="screen-start">
+                <div class="screen-head">
+                  <p class="eyebrow">Tactical Arena FPS · Browser · Free</p>
+                  <h1>VORTEX<span>OPS</span> <em>Zero Hour</em></h1>
+                  <p class="sub">Choose a mode, an arena and a bot difficulty. Then hit DEPLOY to lock your mouse and drop in.</p>
+                </div>
+                <div class="setup-grid">
+                  <div class="setup-block">
+                    <h4>Mode</h4>
+                    <div class="pill-row" id="start-modes"></div>
+                  </div>
+                  <div class="setup-block">
+                    <h4>Arena</h4>
+                    <div class="pill-row" id="start-maps"></div>
+                  </div>
+                  <div class="setup-block">
+                    <h4>Bot difficulty</h4>
+                    <div class="pill-row" id="start-difficulty"></div>
+                  </div>
+                </div>
+                <div class="screen-actions">
+                  <button class="btn primary big" id="btn-deploy" type="button">DEPLOY</button>
+                  <p class="hint" id="start-loadout-hint">Loadout: VK-7 Assault Rifle + MK-II Heavy Pistol</p>
+                </div>
+              </div>
+
+              <div class="screen hidden" id="screen-pause">
+                <p class="eyebrow">Match paused</p>
+                <h2>PAUSED</h2>
+                <p class="sub">Mouse released. Click Resume to lock it again.</p>
+                <div class="screen-actions">
+                  <button class="btn primary big" id="btn-resume" type="button">RESUME</button>
+                  <button class="btn" id="btn-restart" type="button">Restart match</button>
+                  <button class="btn" id="btn-quit" type="button">Quit to menu</button>
+                </div>
+                <p class="pause-controls">WASD move · Shift sprint · Left Click fire · Right Click ADS · 1–3 / wheel weapons · R reload · G grenade · H medkit · C crouch · Space jump · Tab pause</p>
+              </div>
+
+              <div class="screen hidden" id="screen-end">
+                <p class="eyebrow" id="end-eyebrow">Match complete</p>
+                <h2 id="end-title">VICTORY</h2>
+                <div class="stats" id="end-stats"></div>
+                <p class="hint" id="end-reward"></p>
+                <div class="screen-actions">
+                  <button class="btn primary big" id="btn-again" type="button">PLAY AGAIN</button>
+                  <button class="btn" id="btn-end-quit" type="button">Back to menu</button>
+                </div>
               </div>
             </div>
-            <div class="screen-actions">
-              <button class="btn primary big" id="btn-deploy" type="button">DEPLOY</button>
-              <p class="hint" id="start-loadout-hint">Loadout: VK-7 Assault Rifle + MK-II Heavy Pistol</p>
+          </div>
+          <p class="stage-note" id="stage-note">Click DEPLOY to start. Press ESC or Tab in a match to pause. Graphics scale automatically with SWAS.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== WEAPONS ==================== -->
+    <section class="tab-panel" data-tab-panel="weapons">
+      <div class="panel" id="arsenal">
+        <div class="panel-head">
+          <p class="eyebrow">Armory</p>
+          <h2>Loadout, weapons &amp; skins</h2>
+          <p class="panel-sub">Your primary and secondary are used in Free-For-All, Thirst and Zero Gravity. Sniper Only and Gun Race set the weapon for you.</p>
+        </div>
+        <div class="arsenal-layout">
+          <div class="arsenal-col">
+            <h3 class="col-title">Loadout</h3>
+            <p class="col-label">Primary</p>
+            <div class="pill-row" id="loadout-primary"></div>
+            <p class="col-label">Secondary</p>
+            <div class="pill-row" id="loadout-secondary"></div>
+            <div class="weapon-list" id="weapon-list"></div>
+          </div>
+          <div class="arsenal-col">
+            <h3 class="col-title">Skins <span class="points-chip" id="points-chip">0 PTS</span></h3>
+            <p class="col-label">Buy or equip a finish for your weapons. Points come from finished matches.</p>
+            <div class="skin-grid" id="skin-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MAPS ==================== -->
+    <section class="tab-panel" data-tab-panel="maps">
+      <div class="panel" id="modes">
+        <div class="panel-head">
+          <p class="eyebrow">Playlists</p>
+          <h2>Modes</h2>
+          <p class="panel-sub">Pick a mode card to select it for the next match.</p>
+        </div>
+        <div class="card-grid" id="mode-cards"></div>
+      </div>
+      <div class="panel" id="arenas">
+        <div class="panel-head">
+          <p class="eyebrow">Theatres of War</p>
+          <h2>Arenas</h2>
+          <p class="panel-sub">Pick an arena card to preview it in the live viewport, then go to PLAY NOW and DEPLOY.</p>
+        </div>
+        <div class="card-grid" id="map-cards"></div>
+      </div>
+    </section>
+
+    <!-- ==================== LEADERBOARDS ==================== -->
+    <section class="tab-panel" data-tab-panel="leaderboards">
+      <div class="panel" id="leaderboard">
+        <div class="panel-head">
+          <p class="eyebrow">Rankings</p>
+          <h2>Leaderboard</h2>
+          <p class="panel-sub">Global is a simulated world board mixed with your best local score. Friends shows every match saved on this device.</p>
+        </div>
+        <div class="lb-head">
+          <div class="tabs" role="tablist">
+            <button class="tab active" id="tab-global" type="button" role="tab">Global</button>
+            <button class="tab" id="tab-friends" type="button" role="tab">Friends</button>
+          </div>
+          <span class="hint" id="lb-note">Stored in localStorage on this device.</span>
+        </div>
+        <div class="table-wrap">
+          <table class="lb-table">
+            <thead>
+              <tr><th>#</th><th>Player</th><th>Score</th><th>Kills</th><th>Mode</th><th>Arena</th><th>Date</th></tr>
+            </thead>
+            <tbody id="lb-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SETTINGS ==================== -->
+    <section class="tab-panel" data-tab-panel="settings">
+      <div class="panel" id="settings">
+        <div class="panel-head">
+          <p class="eyebrow">System</p>
+          <h2>Graphics &amp; settings</h2>
+          <p class="panel-sub">SWAS (Smart WebGL Adaptive Scaling) watches your frame time every 60 frames and scales resolution, shadow quality, puddle reflections and particle density to hold near 60 FPS. Pick a manual preset or leave it on Auto.</p>
+        </div>
+        <div class="settings-grid">
+          <div class="setting-block">
+            <h4>Graphics preset (SWAS)</h4>
+            <div class="pill-row" id="swas-modes">
+              <button type="button" class="pill active" data-swas="auto">Auto</button>
+              <button type="button" class="pill" data-swas="low">Low</button>
+              <button type="button" class="pill" data-swas="medium">Medium</button>
+              <button type="button" class="pill" data-swas="high">High</button>
+              <button type="button" class="pill" data-swas="ultra">Ultra</button>
             </div>
+            <p class="swas-status" id="swas-status">SWAS: AUTO · 100% RES</p>
           </div>
 
-          <div class="screen hidden" id="screen-pause">
-            <p class="eyebrow">Match paused</p>
-            <h2>PAUSED</h2>
-            <p class="sub">Mouse released. Click Resume to lock it again.</p>
-            <div class="screen-actions">
-              <button class="btn primary big" id="btn-resume" type="button">RESUME</button>
-              <button class="btn" id="btn-restart" type="button">Restart match</button>
-              <button class="btn" id="btn-quit" type="button">Quit to menu</button>
-            </div>
-            <p class="pause-controls">WASD move · Left Click fire · Right Click ADS · 1–3 / wheel weapons · R reload · G grenade · H medkit · C crouch · Space jump · Tab pause</p>
+          <div class="setting-block">
+            <h4>Mouse sensitivity <span class="setting-val" id="sens-val">1.00×</span></h4>
+            <input type="range" id="sens-range" class="range" min="0.4" max="2.2" step="0.05" value="1">
           </div>
 
-          <div class="screen hidden" id="screen-end">
-            <p class="eyebrow" id="end-eyebrow">Match complete</p>
-            <h2 id="end-title">VICTORY</h2>
-            <div class="stats" id="end-stats"></div>
-            <p class="hint" id="end-reward"></p>
-            <div class="screen-actions">
-              <button class="btn primary big" id="btn-again" type="button">PLAY AGAIN</button>
-              <button class="btn" id="btn-end-quit" type="button">Back to menu</button>
+          <div class="setting-block">
+            <h4>Master volume <span class="setting-val" id="vol-val">42%</span></h4>
+            <input type="range" id="vol-range" class="range" min="0" max="1" step="0.02" value="0.42">
+          </div>
+
+          <div class="setting-block">
+            <h4>Audio &amp; display</h4>
+            <div class="setting-actions">
+              <button type="button" class="chip on" id="btn-mute">AUDIO: ON</button>
+              <button type="button" class="chip" id="btn-fs">FULLSCREEN</button>
             </div>
+            <p class="hint">Press <kbd>M</kbd> in a match to toggle the radar. All sound is generated with Web Audio.</p>
           </div>
         </div>
-      </div>
-      <p class="stage-note" id="stage-note">Click DEPLOY to start. Press ESC or Tab in a match to pause.</p>
-    </section>
 
-    <section class="panel" id="overview">
-      <div class="panel-head">
-        <p class="eyebrow">Field Manual</p>
-        <h2>Fast, tactical, zero-install FPS.</h2>
-      </div>
-      <div class="feature-grid">
-        <article class="feature">
-          <h3>Mini-radar &amp; hitmarkers</h3>
-          <p>A toggleable corner radar tracks enemies, pickups and walls. Landing a shot flashes a hitmarker and plays an audio ping. A kill turns it red. Arcs around the crosshair show where damage came from.</p>
-        </article>
-        <article class="feature">
-          <h3>Three arenas</h3>
-          <p>Abandoned Complex, Neon Cyber-Street and Desert Outpost. Each has cover walls, ramps, elevated sniper perches and health or ammo pickups.</p>
-        </article>
-        <article class="feature">
-          <h3>Five modes</h3>
-          <p>Free-For-All, Sniper Only, Gun Race, Thirst and Zero Gravity. Each mode changes the weapons and the rules of the match.</p>
-        </article>
-        <article class="feature">
-          <h3>Smart bots</h3>
-          <p>Bots path around walls, strafe in a fight, hunt for cover when hurt and reload. Pick Rookie, Veteran or Nightmare to set their aim and reaction speed.</p>
-        </article>
-        <article class="feature">
-          <h3>Arsenal &amp; skins</h3>
-          <p>Five weapons with 3D first-person viewmodels, recoil, muzzle flash and ADS zoom. Earn reward points from matches to unlock weapon skins.</p>
-        </article>
-        <article class="feature">
-          <h3>No backend</h3>
-          <p>The game runs fully in your browser with WebGL and the Web Audio API. Scores, points and unlocked skins stay in local storage.</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="panel" id="modes">
-      <div class="panel-head">
-        <p class="eyebrow">Playlists</p>
-        <h2>Modes</h2>
-        <p class="panel-sub">Pick a mode card to select it for the next match.</p>
-      </div>
-      <div class="card-grid" id="mode-cards"></div>
-    </section>
-
-    <section class="panel" id="arsenal">
-      <div class="panel-head">
-        <p class="eyebrow">Armory</p>
-        <h2>Loadout, weapons &amp; skins</h2>
-        <p class="panel-sub">Your primary and secondary are used in Free-For-All, Thirst and Zero Gravity. Sniper Only and Gun Race set the weapon for you.</p>
-      </div>
-      <div class="arsenal-layout">
-        <div class="arsenal-col">
-          <h3 class="col-title">Loadout</h3>
-          <p class="col-label">Primary</p>
-          <div class="pill-row" id="loadout-primary"></div>
-          <p class="col-label">Secondary</p>
-          <div class="pill-row" id="loadout-secondary"></div>
-          <div class="weapon-list" id="weapon-list"></div>
+        <div class="controls-block">
+          <h3 class="col-title">Controls reference</h3>
+          <div class="controls-grid">
+            <div class="ctrl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div>
+            <div class="ctrl"><kbd>Shift</kbd><span>Sprint</span></div>
+            <div class="ctrl"><kbd>Left Click</kbd><span>Fire</span></div>
+            <div class="ctrl"><kbd>Right Click</kbd><span>ADS zoom</span></div>
+            <div class="ctrl"><kbd>Wheel</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Switch weapon</span></div>
+            <div class="ctrl"><kbd>R</kbd><span>Reload</span></div>
+            <div class="ctrl"><kbd>G</kbd><span>Throw frag grenade</span></div>
+            <div class="ctrl"><kbd>H</kbd><span>Use medkit (+50 HP)</span></div>
+            <div class="ctrl"><kbd>C</kbd><span>Crouch (hold)</span></div>
+            <div class="ctrl"><kbd>Space</kbd><span>Jump</span></div>
+            <div class="ctrl"><kbd>Esc</kbd><kbd>Tab</kbd><span>Pause / release mouse</span></div>
+            <div class="ctrl"><kbd>M</kbd><span>Toggle radar</span></div>
+          </div>
         </div>
-        <div class="arsenal-col">
-          <h3 class="col-title">Skins <span class="points-chip" id="points-chip">0 PTS</span></h3>
-          <p class="col-label">Buy or equip a finish for your weapons. Points come from finished matches.</p>
-          <div class="skin-grid" id="skin-grid"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel" id="controls">
-      <div class="panel-head">
-        <p class="eyebrow">Reference</p>
-        <h2>Controls</h2>
-      </div>
-      <div class="controls-grid">
-        <div class="ctrl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div>
-        <div class="ctrl"><kbd>Mouse</kbd><span>Look (pointer lock)</span></div>
-        <div class="ctrl"><kbd>Left Click</kbd><span>Fire</span></div>
-        <div class="ctrl"><kbd>Right Click</kbd><span>ADS zoom</span></div>
-        <div class="ctrl"><kbd>Wheel</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Switch weapon</span></div>
-        <div class="ctrl"><kbd>R</kbd><span>Reload</span></div>
-        <div class="ctrl"><kbd>G</kbd><span>Throw frag grenade</span></div>
-        <div class="ctrl"><kbd>H</kbd><span>Use medkit (+50 HP)</span></div>
-        <div class="ctrl"><kbd>C</kbd><span>Crouch (hold)</span></div>
-        <div class="ctrl"><kbd>Space</kbd><span>Jump</span></div>
-        <div class="ctrl"><kbd>Esc</kbd><kbd>Tab</kbd><span>Pause / release mouse</span></div>
-        <div class="ctrl"><kbd>M</kbd><span>Toggle radar</span></div>
-      </div>
-    </section>
-
-    <section class="panel" id="leaderboard">
-      <div class="panel-head">
-        <p class="eyebrow">Rankings</p>
-        <h2>Leaderboard</h2>
-        <p class="panel-sub">Global is a simulated world board mixed with your best local score. Friends shows every match saved on this device.</p>
-      </div>
-      <div class="lb-head">
-        <div class="tabs" role="tablist">
-          <button class="tab active" id="tab-global" type="button" role="tab">Global</button>
-          <button class="tab" id="tab-friends" type="button" role="tab">Friends</button>
-        </div>
-        <span class="hint" id="lb-note">Stored in localStorage on this device.</span>
-      </div>
-      <div class="table-wrap">
-        <table class="lb-table">
-          <thead>
-            <tr><th>#</th><th>Player</th><th>Score</th><th>Kills</th><th>Mode</th><th>Arena</th><th>Date</th></tr>
-          </thead>
-          <tbody id="lb-body"></tbody>
-        </table>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <p>VORTEX OPS: Zero Hour — built with Three.js and Web Audio. 100% client-side. <span id="year"></span></p>
-    <p class="footer-note">Sound, bots, arenas, radar and leaderboards all run in your browser. No data leaves this page.</p>
+    <p class="footer-note">Sound, bots, arenas, textures, radar and leaderboards all run in your browser. No data leaves this page.</p>
   </footer>
 
   <script type="module" src="js/main.js"></script>

@@ -1,27 +1,27 @@
 # VORTEX OPS: Zero Hour
 
-A complete 3D browser FPS built with Three.js, plain HTML/CSS and ES modules. No build step, no backend.
+A 3D browser FPS built with Three.js, plain HTML/CSS and ES modules. No build step, no backend.
 
 **Play live:** https://priyanshu-mishra2009.github.io/nothing/
 
 ## Features
 
-- **3D first-person engine** — WebGL rendering, pointer-lock mouse look, AABB collision, stairs, elevated perches, jump and crouch.
-- **Five modes** — Free-For-All, Sniper Only, Gun Race (every kill upgrades your weapon), Thirst (health drains, kills heal) and Zero Gravity.
-- **Three arenas** — Abandoned Complex, Neon Cyber-Street and Desert Outpost, each with cover, ramps, sniper perches and health/ammo pickups.
-- **Arsenal** — VK-7 Assault Rifle, Breacher Shotgun, Longbow Rail-Sniper, MK-II Heavy Pistol and the rare Golden Gun. All have 3D first-person viewmodels, recoil, muzzle flash and ADS zoom.
-- **Skins** — five weapon finishes bought with reward points from matches.
-- **Smart bots** — pathfinding, strafing, cover-seeking and reloading. Difficulty: Rookie, Veteran, Nightmare.
-- **Tactical HUD** — mini-radar, hitmarkers, directional damage arcs, kill feed, live FPS/ping counter and a sniper scope overlay.
-- **Procedural audio** — all sounds (guns, reloads, footsteps, hitmarkers, explosions) are made with the Web Audio API. No audio files.
-- **Local leaderboards** — simulated global board plus your own saved matches, stored in `localStorage`.
-- **Portal UI** — dark gaming hub with mode cards, loadout picker, controls guide and leaderboard.
+- **Photoreal procedural 3D world** — every material is generated in JS as canvas PBR textures (map, roughness, bump, metalness): wet cracked asphalt with reflective puddles, weathered brick warehouses with lit windows, concrete, corrugated rusted shipping containers, hazard-striped jersey barriers, wooden supply crates, oil drums, wrecked cars, graffiti decals and street lamps. `FogExp2` haze, warm shadow-casting sun, sky dome, PMREM image-based reflections, additive sun shafts, and ACES Filmic tone mapping with bloom + vignette post-processing (graceful fallback to direct render when WebGL2 post-processing is not available).
+- **Detailed first-person weapons** — multi-part receivers, Picatinny rails with teeth, holographic red-dot sights with a glowing reticle, gloved hands and sleeves. Dynamic shell casings, barrel smoke, muzzle flash light, wall sparks and bullet-hole decals.
+- **Articulated 3D soldiers** — camo-textured bots with helmets, visors, backpacks and rifles. Walk animation, hit flinch and a collapse animation on elimination.
+- **SWAS (Smart WebGL Adaptive Scaling)** — `js/swas.js` samples raw frame time in rolling 60-frame windows and scales pixel ratio, shadow map size, puddle reflection strength, particle density and bloom. Manual Low / Medium / High / Ultra presets live in Settings.
+- **Tactical HUD** — circular mini-radar with walls, pickups and red enemy blips; top-center FPS / ping pill; colored killfeed with weapon icons; bottom-left mode label, green HP bar with heart icon and blue AP armor bar with shield icon; bottom-right large ammo counter with bullet pips, grenade count and reload bar; X hitmarkers, directional damage arcs, sniper scope overlay and hurt vignette.
+- **Portal layout** — top nav tabs (`PLAY NOW`, `WEAPONS`, `MAPS`, `LEADERBOARDS`, `SETTINGS`) with a live FPS badge; left sidebar with quick loadout (Assault / Sniper / Close-Quarter hot-swap), current server selector, leaderboard rating and controls card.
+- **Gameplay feel** — weapon sway, sprint FOV kick (Shift), ADS zoom with sensitivity scaling, screen shake on hits and grenades, metallic body-hit tick and headshot chime, smart strafing / cover-seeking bots.
+- **Five modes, three arenas, skins, local leaderboards** — Free-For-All, Sniper Only, Gun Race, Thirst and Zero Gravity across Abandoned Complex, Neon Cyber-Street and Desert Outpost. Reward points unlock weapon skins; matches are stored in `localStorage`.
+- **Procedural audio** — all sounds are generated with the Web Audio API. No audio files.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | `W` `A` `S` `D` | Move |
+| `Shift` | Sprint |
 | Mouse | Look |
 | Left Click | Fire |
 | Right Click | ADS zoom |
@@ -42,20 +42,22 @@ Serve the folder with any static file server (ES modules need HTTP):
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000/`. Three.js loads from jsDelivr through the import map in `index.html`.
+Then open `http://localhost:8000/`. Three.js and its post-processing add-ons load from jsDelivr through the import map in `index.html`.
 
 ## Project layout
 
 ```
 index.html          portal page, HUD markup, import map
-css/style.css       portal theme and game HUD styles
+css/style.css       portal theme and tactical HUD styles
 js/main.js          entry point (starts the game + portal)
-js/game.js          game engine, modes, HUD, input, match flow
-js/maps.js          arena definitions, world builder, navigation grid
+js/game.js          game engine, modes, HUD, input, post-processing, combat effects, match flow
+js/maps.js          arena definitions, PBR world builder, props, sky, puddles, navigation grid
+js/textures.js      procedural PBR texture, decal, sky and camo generators
 js/weapons.js       weapon stats, skins, first-person viewmodels
-js/ai.js            bot AI, difficulty scaling
+js/ai.js            articulated bot AI, difficulty scaling
 js/audio.js         procedural Web Audio sound effects
-js/ui.js            portal UI, skins shop, leaderboards (localStorage)
+js/swas.js          SWAS adaptive graphics controller
+js/ui.js            portal UI, tabs, settings, skins shop, leaderboards (localStorage)
 ```
 
 ## Deployment
