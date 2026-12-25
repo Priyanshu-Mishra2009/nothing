@@ -149,9 +149,97 @@ export const WEAPONS = {
     adsPos: [0, -0.12, -0.3],
     kick: 0.1,
   },
+  ak: {
+    id: 'ak', name: 'AK-47 Assault Rifle', short: 'AK', slot: 'primary', kind: 'assault',
+    desc: 'Heavy-hitting assault rifle with high recoil and big magazine.',
+    auto: true, damage: 26, headMult: 1.7, rpm: 600, mag: 30, reserveStart: 120, reserveMax: 180,
+    reload: 2.1, pellets: 1, spread: 0.013, adsSpread: 0.005, recoil: 0.016, range: 95,
+    adsFov: 50, sound: 'rifle', body: 0x3a2f22, accent: 0xffb347,
+    muzzleZ: -0.7, hipPos: [0.33, -0.31, -0.72], adsPos: [0, -0.12, -0.34], kick: 0.06,
+  },
+  m4: {
+    id: 'm4', name: 'M4A1 Carbine', short: 'M4', slot: 'primary', kind: 'assault',
+    desc: 'Fast-firing, low-recoil carbine. Excellent all-rounder.',
+    auto: true, damage: 19, headMult: 1.85, rpm: 720, mag: 30, reserveStart: 120, reserveMax: 180,
+    reload: 1.7, pellets: 1, spread: 0.01, adsSpread: 0.0035, recoil: 0.01, range: 90,
+    adsFov: 52, sound: 'rifle', body: 0x2a3040, accent: 0x63d2ff,
+    muzzleZ: -0.68, hipPos: [0.33, -0.31, -0.72], adsPos: [0, -0.118, -0.34], kick: 0.05,
+  },
+  smg: {
+    id: 'smg', name: 'MP5 Submachine Gun', short: 'SMG', slot: 'primary', kind: 'smg',
+    desc: 'Blazing fire rate at close range. Burns ammo fast.',
+    auto: true, damage: 14, headMult: 1.6, rpm: 900, mag: 30, reserveStart: 150, reserveMax: 210,
+    reload: 1.5, pellets: 1, spread: 0.018, adsSpread: 0.01, recoil: 0.008, range: 55,
+    adsFov: 60, sound: 'smg', body: 0x2a2f38, accent: 0x39ffb0,
+    muzzleZ: -0.55, hipPos: [0.3, -0.28, -0.66], adsPos: [0, -0.12, -0.3], kick: 0.04,
+  },
+  vector: {
+    id: 'vector', name: 'Vector SMG', short: 'VEC', slot: 'primary', kind: 'smg',
+    desc: 'Ultra-high fire rate, tiny recoil, small magazine.',
+    auto: true, damage: 12, headMult: 1.65, rpm: 1100, mag: 25, reserveStart: 125, reserveMax: 175,
+    reload: 1.6, pellets: 1, spread: 0.016, adsSpread: 0.009, recoil: 0.006, range: 50,
+    adsFov: 62, sound: 'smg', body: 0x1f2430, accent: 0xff3fa4,
+    muzzleZ: -0.52, hipPos: [0.3, -0.28, -0.64], adsPos: [0, -0.12, -0.3], kick: 0.035,
+  },
+  lmg: {
+    id: 'lmg', name: 'M249 LMG', short: 'LMG', slot: 'primary', kind: 'lmg',
+    desc: 'Huge magazine, sustained fire. Slows you down.',
+    auto: true, damage: 18, headMult: 1.5, rpm: 750, mag: 100, reserveStart: 200, reserveMax: 300,
+    reload: 4.2, pellets: 1, spread: 0.022, adsSpread: 0.012, recoil: 0.014, range: 85,
+    adsFov: 55, sound: 'lmg', body: 0x343a2f, accent: 0xffc23f,
+    muzzleZ: -0.78, hipPos: [0.34, -0.33, -0.74], adsPos: [0, -0.13, -0.36], kick: 0.07,
+  },
+  pump: {
+    id: 'pump', name: 'Pump Shotgun', short: 'PMP', slot: 'primary', kind: 'shotgun',
+    desc: 'Slow pump-action. Devastating at point blank.',
+    auto: false, damage: 12, headMult: 1.35, rpm: 60, mag: 8, reserveStart: 40, reserveMax: 56,
+    reload: 2.6, pellets: 10, spread: 0.06, adsSpread: 0.045, recoil: 0.04, range: 28,
+    adsFov: 58, sound: 'shotgun', body: 0x3a2f28, accent: 0xffb347,
+    muzzleZ: -0.62, hipPos: [0.33, -0.32, -0.68], adsPos: [0, -0.13, -0.34], kick: 0.1,
+  },
+  marksman: {
+    id: 'marksman', name: 'Marksman DMR', short: 'DMR', slot: 'primary', kind: 'marksman',
+    desc: 'Semi-auto designated marksman rifle. Precise mid-range.',
+    auto: false, damage: 48, headMult: 2.0, rpm: 220, mag: 10, reserveStart: 40, reserveMax: 60,
+    reload: 2.2, pellets: 1, spread: 0.02, adsSpread: 0.002, recoil: 0.025, range: 130,
+    adsFov: 32, scope: true, sound: 'marksman', body: 0x2a3428, accent: 0x7dffb2,
+    muzzleZ: -0.72, hipPos: [0.33, -0.3, -0.66], adsPos: [0, -0.16, -0.32], kick: 0.07,
+  },
+  deagle: {
+    id: 'deagle', name: 'Desert Eagle', short: 'DE', slot: 'secondary', kind: 'pistol',
+    desc: 'Hand cannon. Massive damage, slow follow-up.',
+    auto: false, damage: 46, headMult: 2.1, rpm: 180, mag: 7, reserveStart: 35, reserveMax: 49,
+    reload: 1.6, pellets: 1, spread: 0.014, adsSpread: 0.006, recoil: 0.035, range: 70,
+    adsFov: 60, sound: 'deagle', body: 0x3a3428, accent: 0xffd257,
+    muzzleZ: -0.4, hipPos: [0.31, -0.29, -0.6], adsPos: [0, -0.125, -0.32], kick: 0.09,
+  },
+  rpg: {
+    id: 'rpg', name: 'RPG Launcher', short: 'RPG', slot: 'primary', kind: 'launcher',
+    desc: 'Explosive rocket. Slow, devastating splash damage.',
+    auto: false, damage: 120, headMult: 1, rpm: 30, mag: 1, reserveStart: 3, reserveMax: 6,
+    reload: 3.0, pellets: 1, spread: 0.005, adsSpread: 0.002, recoil: 0.06, range: 120,
+    adsFov: 50, sound: 'rpg', body: 0x2a3a28, accent: 0xff7a1a,
+    muzzleZ: -0.85, hipPos: [0.34, -0.3, -0.7], adsPos: [0, -0.14, -0.36], kick: 0.15,
+  },
+  launcher: {
+    id: 'launcher', name: 'Grenade Launcher', short: 'GL', slot: 'primary', kind: 'launcher',
+    desc: 'Lobs explosive rounds. Arcing trajectory.',
+    auto: false, damage: 90, headMult: 1, rpm: 60, mag: 6, reserveStart: 12, reserveMax: 18,
+    reload: 2.4, pellets: 1, spread: 0.01, adsSpread: 0.005, recoil: 0.04, range: 80,
+    adsFov: 55, sound: 'rpg', body: 0x34302a, accent: 0xffb347,
+    muzzleZ: -0.7, hipPos: [0.33, -0.3, -0.68], adsPos: [0, -0.13, -0.34], kick: 0.1,
+  },
+  tactical: {
+    id: 'tactical', name: 'Tactical Gear', short: 'TAC', slot: 'secondary', kind: 'pistol',
+    desc: 'Light sidearm with fast handling.',
+    auto: false, damage: 22, headMult: 1.8, rpm: 400, mag: 15, reserveStart: 60, reserveMax: 90,
+    reload: 1.2, pellets: 1, spread: 0.012, adsSpread: 0.005, recoil: 0.018, range: 55,
+    adsFov: 64, sound: 'pistol', body: 0x2a2f3a, accent: 0x4db8ff,
+    muzzleZ: -0.36, hipPos: [0.31, -0.29, -0.6], adsPos: [0, -0.125, -0.32], kick: 0.05,
+  },
 };
 
-export const WEAPON_IDS = ['ar', 'shotgun', 'sniper', 'pistol', 'golden'];
+export const WEAPON_IDS = ['ar', 'shotgun', 'sniper', 'pistol', 'golden', 'ak', 'm4', 'smg', 'vector', 'lmg', 'pump', 'marksman', 'deagle', 'rpg', 'launcher', 'tactical'];
 
 // Skins are bought with reward points earned from matches.
 export const SKINS = [
@@ -344,11 +432,32 @@ export function buildViewModel(weaponId, skinId = 'standard') {
     if (recoil) P(0.01, 0.01, 0.01, 0, 0, 0, darkMat);
   }
 
+  // Generic fallback viewmodel for any weapon without a bespoke layout.
+  if (group.children.length === 0) {
+    const isLong = (def.kind === 'lmg' || def.kind === 'marksman' || def.kind === 'launcher');
+    const len = isLong ? 0.52 : 0.4;
+    P(0.085, 0.1, len, 0, 0, -0.06, bodyMat);
+    P(0.04, 0.04, 0.3 + (isLong ? 0.2 : 0), 0, 0.022, -0.42 - (isLong ? 0.12 : 0), darkMat);
+    P(0.07, 0.1, 0.22, 0, -0.02, 0.2, bodyMat);
+    P(0.06, 0.15, 0.07, 0, -0.115, 0.06, darkMat, 0.28);
+    P(0.05, 0.18, 0.08, 0, -0.13, -0.08, darkMat, -0.12);
+    P(0.045, 0.03, 0.02, 0, 0.022, def.muzzleZ + 0.01, accentMat);
+    rail(0, 0.062, 0.06, -0.32, darkMat);
+    redDot(0.08, -0.12, 0.85);
+    hand(0.008, -0.16, 0.09, 0.26, 0.06);
+    sleeve(0.052, -0.275, 0.25, 0.55, 0.16, 0.08, 0.36);
+    hand(-0.02, -0.08, -0.32, -0.15, 0.22);
+    sleeve(-0.105, -0.2, -0.12, 0.95, 0.42, -0.15, 0.38);
+  }
+
   const muzzle = new THREE.Vector3(0, def.muzzleZ < -0.5 ? 0.024 : 0.022, def.muzzleZ);
   let eject;
   if (def.kind === 'assault') eject = new THREE.Vector3(0.062, 0.035, -0.06);
   else if (def.kind === 'shotgun') eject = new THREE.Vector3(0.058, 0.03, -0.08);
-  else if (def.kind === 'sniper') eject = new THREE.Vector3(0.06, 0.045, -0.02);
+  else if (def.kind === 'sniper' || def.kind === 'marksman') eject = new THREE.Vector3(0.06, 0.045, -0.02);
+  else if (def.kind === 'smg') eject = new THREE.Vector3(0.055, 0.04, -0.04);
+  else if (def.kind === 'lmg') eject = new THREE.Vector3(0.065, 0.04, -0.06);
+  else if (def.kind === 'launcher') eject = new THREE.Vector3(0.05, 0.04, -0.04);
   else eject = new THREE.Vector3(0.048, 0.052, -0.02);
 
   return {

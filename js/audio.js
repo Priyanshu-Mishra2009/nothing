@@ -108,6 +108,29 @@ export class AudioFX {
         this._tone('sine', 1500, 280, 0.24, 0.26 * v);
         this._tone('triangle', 2200, 500, 0.16, 0.14 * v, 0.02);
         break;
+      case 'smg':
+        this._noise(0.08, 0.4 * v, 'lowpass', 4200, 600, 0, 0.8);
+        this._tone('square', 220, 90, 0.06, 0.16 * v);
+        break;
+      case 'lmg':
+        this._noise(0.16, 0.6 * v, 'lowpass', 2600, 420, 0, 0.8);
+        this._tone('sawtooth', 140, 50, 0.12, 0.24 * v);
+        break;
+      case 'marksman':
+        this._noise(0.18, 0.55 * v, 'bandpass', 2400, 220, 0, 0.7);
+        this._tone('sine', 320, 90, 0.14, 0.22 * v);
+        this._noise(0.03, 0.25 * v, 'highpass', 4000, 1800);
+        break;
+      case 'deagle':
+        this._noise(0.14, 0.6 * v, 'lowpass', 2200, 400, 0, 0.8);
+        this._tone('square', 180, 60, 0.1, 0.26 * v);
+        this._tone('sine', 900, 300, 0.06, 0.12 * v, 0.01);
+        break;
+      case 'rpg':
+        this._noise(0.4, 0.85 * v, 'lowpass', 900, 80, 0, 0.7);
+        this._tone('sine', 80, 24, 0.4, 0.4 * v);
+        this._noise(0.05, 0.3 * v, 'highpass', 2600, 1200);
+        break;
       case 'rifle':
       default:
         this._noise(0.12, 0.52 * v, 'lowpass', 3400, 520, 0, 0.8);

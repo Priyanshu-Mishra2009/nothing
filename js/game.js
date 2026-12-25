@@ -12,7 +12,19 @@ export const MODES = {
     id: 'ffa', name: 'Free-For-All', badge: 'FFA',
     desc: 'Classic deathmatch. Use your full loadout and switch weapons freely.',
     foot: 'First to 20 kills · Full loadout',
-    target: 20, time: 300,
+    target: 20, time: 300, team: false,
+  },
+  tdm: {
+    id: 'tdm', name: 'Team Deathmatch', badge: 'TDM',
+    desc: 'Two teams fight for the most kills. Friendly fire is off.',
+    foot: 'First to 30 team kills · 4v4 squads',
+    target: 30, time: 300, team: true,
+  },
+  squad: {
+    id: 'squad', name: 'Squad 4v4', badge: 'SQUAD',
+    desc: 'You plus 3 friendly AI teammates vs 4 enemy bots. Callouts and follow/hold.',
+    foot: 'First to 25 team kills · 4v4 squads',
+    target: 25, time: 300, team: true,
   },
   sniper: {
     id: 'sniper', name: 'Sniper Only', badge: '1 SHOT',
@@ -40,7 +52,7 @@ export const MODES = {
   },
 };
 
-export const MODE_IDS = ['ffa', 'sniper', 'gunrace', 'thirst', 'zerog'];
+export const MODE_IDS = ['ffa', 'tdm', 'squad', 'sniper', 'gunrace', 'thirst', 'zerog'];
 
 const RACE = ['pistol', 'ar', 'shotgun', 'sniper', 'golden'];
 
@@ -124,7 +136,10 @@ export class Game {
       mode: 'ffa', map: 'complex', difficulty: 'veteran',
       primary: 'ar', secondary: 'pistol', skin: 'standard',
       name: 'PLAYER', sensitivity: 1, serverRegion: 'eu',
+      playerCount: 8, allGuns: false, godMode: false,
     };
+    this.teamKills = [0, 0];
+    this.godMode = false;
     this.onStateChange = null;
     this.onEnd = null;
     this.onKill = null;
@@ -555,7 +570,9 @@ export class Game {
     this.input.ads = false;
     if (document.pointerLockElement) document.exitPointerLock();
     const mode = MODES[this.settings.mode];
-    const victory = this.kills >= mode.target;
+    const victory = mode.team
+      ? this.teamKills[0] >= this.teamKills[1] && (this.teamKills[0] >= mode.target || this.teamKills[0] > this.teamKills[1])
+      : this.kills >= mode.target;
     const accuracy = this.shotsFired ? Math.round((this.shotsHit / this.shotsFired) * 100) : 0;
     const result = {
       mode: mode.id,
@@ -569,6 +586,7 @@ export class Game {
       headshots: this.headshots,
       accuracy,
       target: mode.target,
+      teamKills: [...this.teamKills],
       time: Math.round(this.timePlayed),
       victory,
       points: Math.max(10, Math.round(this.score / 10) + (victory ? 25 : 0)),
@@ -636,6 +654,7 @@ export class Game {
     this.timePlayed = 0;
     this.raceTier = 0;
     this.time = 0;
+    this.teamKills = [0, 0];
     this.adsT = 0;
     this.viewKick = 0;
     this.muzzleT = 0;
@@ -674,15 +693,37 @@ export class Game {
       this.addSlot('primary', RACE[0]);
       this.equipSlot('primary', true);
     } else {
-      this.addSlot('primary', WEAPONS[this.settings.primary] ? this.settings.primary : 'ar');
-      this.addSlot('secondary', this.settings.secondary === 'pistol' ? 'pistol' : 'pistol');
+      const primaryId = WEAPONS[this.settings.primary] ? this.settings.primary : 'ar';
+      this.addSlot('primary', primaryId);
+      this.addSlot('secondary', 'pistol');
+      if (this.settings.allGuns) this.addSlot('special', 'golden');
       this.equipSlot('primary', true);
     }
 
-    // bots
+    // bots (player count drives lobby size; teams split fairly)
+    const total = Math.max(2, Math.min(16, Number(this.settings.playerCount) || 8));
+    const isTeam = !!mode.team;
+    let enemyCount, friendlyCount;
+    if (isTeam) {
+      const teamSize = Math.max(1, Math.floor(total / 2));
+      enemyCount = total - teamSize;
+      friendlyCount = teamSize - 1;
+    } else {
+      enemyCount = total - 1;
+      friendlyCount = 0;
+    }
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
-    for (let i = 0; i < BOT_COUNT; i++) {
-      const bot = new Bot(i, names[i % names.length], diff, this.scene);
+    let idCounter = 0;
+    for (let i = 0; i < friendlyCount; i++) {
+      const bot = new Bot(idCounter++, names[idCounter % names.length], diff, this.scene, 0);
+      bot.sniper = modeId === 'sniper';
+      const spawn = this.pickBotSpawn();
+      bot.spawn(spawn);
+      bot.yaw = Math.atan2(p.pos.x - spawn.x, p.pos.z - spawn.z);
+      this.bots.push(bot);
+    }
+    for (let i = 0; i < enemyCount; i++) {
+      const bot = new Bot(idCounter++, names[idCounter % names.length], diff, this.scene, 1);
       bot.sniper = modeId === 'sniper';
       const spawn = this.pickBotSpawn();
       bot.spawn(spawn);
@@ -718,7 +759,7 @@ export class Game {
   }
 
   _goldenAllowed() {
-    return ['ffa', 'thirst', 'zerog'].includes(this.settings.mode);
+    return ['ffa', 'thirst', 'zerog', 'tdm', 'squad'].includes(this.settings.mode);
   }
 
   cleanupMatch() {
@@ -989,6 +1030,7 @@ export class Game {
         .normalize();
       const res = this.raycastShot(origin, dir, def.range);
       if (res.bot) {
+        if (res.bot.team === 0) continue; // friendly fire off
         const isHead = res.part === 'head';
         const dmg = def.damage * (isHead ? def.headMult : 1);
         const died = res.bot.takeDamage(dmg, p.pos);
@@ -1286,7 +1328,8 @@ export class Game {
   damagePlayer(amount, fromPos, attackerName) {
     if (this.state !== 'playing') return;
     const p = this.player;
-    if (!p.alive || p.spawnProtect > 0) return;
+    if (this.godMode || p.spawnProtect > 0) return;
+    if (!p.alive) return;
     let dmg = amount;
     if (p.armor > 0) {
       const absorbed = Math.min(p.armor, dmg * 0.6);
@@ -1304,6 +1347,20 @@ export class Game {
     }
   }
 
+  damageBot(bot, amount, fromPos, attackerTeam) {
+    if (!bot || bot.dead) return false;
+    if (attackerTeam !== undefined && attackerTeam === bot.team) return false; // friendly fire guard
+    const died = bot.takeDamage(amount, fromPos);
+    if (died) {
+      if (MODES[this.settings.mode] && MODES[this.settings.mode].team) {
+        if (attackerTeam === 0) this.teamKills[0]++;
+        else if (attackerTeam === 1) this.teamKills[1]++;
+      }
+      // respawn scheduling handled in bot update via respawnTimer
+    }
+    return died;
+  }
+
   killPlayer(by) {
     const p = this.player;
     if (!p.alive) return;
@@ -1311,13 +1368,16 @@ export class Game {
     p.respawnTimer = 3;
     p.crouching = false;
     this.deaths++;
+    if (MODES[this.settings.mode] && MODES[this.settings.mode].team) this.teamKills[1]++;
     this.audio.death();
     this.addFeed(`<b class="bad kf-you">${escapeHtml(by || 'Thirst')}</b>${weaponIconSvg('assault')}<span class="kf-victim">YOU</span>`, true);
     this.setAnnounce('YOU ARE DOWN', `Respawning in 3…`);
   }
 
   onBotKilled(bot, headshot, def) {
+    if (bot.team === 0) return; // never count friendly (shouldn't happen)
     this.kills++;
+    if (MODES[this.settings.mode] && MODES[this.settings.mode].team) this.teamKills[0]++;
     if (headshot) this.headshots++;
     this.score += 100 + (headshot ? 50 : 0);
     const tag = headshot ? 'HEADSHOT' : '';
@@ -1576,6 +1636,7 @@ export class Game {
 
     for (const bot of this.bots) {
       if (bot.dead) continue;
+      if (bot.team === 0) continue; // player's frag does not hurt teammates
       const d = Math.hypot(bot.pos.x - pos.x, 1.0 - pos.y, bot.pos.z - pos.z);
       if (d > RAD) continue;
       const dmg = 135 * (1 - d / RAD);
@@ -1864,7 +1925,11 @@ export class Game {
     }
 
     this.matchTime -= dt;
-    if (this.kills >= mode.target || this.matchTime <= 0) {
+    const teamMode = !!mode.team;
+    const endNow = teamMode
+      ? (this.teamKills[0] >= mode.target || this.teamKills[1] >= mode.target || this.matchTime <= 0)
+      : (this.kills >= mode.target || this.matchTime <= 0);
+    if (endNow) {
       this.endMatch();
       return;
     }
@@ -2094,7 +2159,12 @@ export class Game {
     }
 
     // match
-    if (d['score-text']) d['score-text'].textContent = `${this.kills} / ${mode.target}`;
+    if (d['score-text']) {
+      const mode = MODES[this.settings.mode];
+      d['score-text'].textContent = mode.team
+        ? `YOU ${this.teamKills[0]} — ${this.teamKills[1]} ENEMY`
+        : `${this.kills} / ${mode.target}`;
+    }
     const t = Math.max(0, this.matchTime);
     const mm = Math.floor(t / 60);
     const ss = Math.floor(t % 60);
@@ -2237,22 +2307,25 @@ export class Game {
       if (dist > range) continue;
       const bx = toX(b.pos.x, b.pos.z);
       const by = toY(b.pos.x, b.pos.z);
-      let loud = dist < 11 || b.firedRecently > 0;
+      const friendly = b.team === 0;
+      const col = friendly ? '#4db8ff' : '#ff4d5e';
+      const colFaint = friendly ? 'rgba(77,184,255,0.42)' : 'rgba(255,77,94,0.42)';
+      let loud = friendly || dist < 11 || b.firedRecently > 0;
       if (!loud) {
         const te = this._v2.set(b.pos.x, 1.4, b.pos.z);
         loud = dist < 20 && this.hasLOS(eye, te);
       }
       if (loud) {
-        ctx.fillStyle = '#ff4d5e';
+        ctx.fillStyle = col;
         ctx.beginPath();
         ctx.arc(bx, by, 4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255,77,94,0.45)';
+        ctx.strokeStyle = friendly ? 'rgba(77,184,255,0.45)' : 'rgba(255,77,94,0.45)';
         ctx.beginPath();
         ctx.arc(bx, by, 7, 0, Math.PI * 2);
         ctx.stroke();
       } else {
-        ctx.fillStyle = 'rgba(255,77,94,0.42)';
+        ctx.fillStyle = colFaint;
         ctx.beginPath();
         ctx.arc(bx, by, 2.8, 0, Math.PI * 2);
         ctx.fill();

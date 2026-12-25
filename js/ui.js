@@ -7,8 +7,9 @@ import { SWAS_MODES } from './swas.js';
 const PROFILE_KEY = 'vortexops.profile.v1';
 const LB_KEY = 'vortexops.lb.v1';
 const SETTINGS_KEY = 'vortexops.settings.v1';
+const CHEATS_KEY = 'vortexops.cheats.v1';
 const DIFF_IDS = ['rookie', 'veteran', 'nightmare'];
-const PRIMARY_IDS = ['ar', 'shotgun', 'sniper'];
+const PRIMARY_IDS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].slot === 'primary');
 const SERVER_NAMES = { eu: 'EU-WEST #1', us: 'US-EAST #1', asia: 'ASIA-SG #1' };
 
 // simulated world ranking (merged with local scores on the Global tab)
@@ -111,11 +112,39 @@ export function initPortal(game, audio) {
   let lbTab = 'global';
   let currentTab = 'play';
   let radarOn = true;
+  let cheats = { allGuns: false, godMode: false, maxPts: false, squad4: false, bots16: false, bgmihd: false };
+  try {
+    const raw = localStorage.getItem(CHEATS_KEY);
+    if (raw) cheats = { ...cheats, ...JSON.parse(raw) };
+  } catch (err) { /* ignore */ }
+  game.godMode = !!cheats.godMode;
+  game.settings.allGuns = !!cheats.allGuns;
+  game.settings.godMode = !!cheats.godMode;
+  function saveCheats() { try { localStorage.setItem(CHEATS_KEY, JSON.stringify(cheats)); } catch (err) {} }
+
+  function showToast(text, bad = false) {
+    const el = $('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('bad', bad);
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function updateCheatStatus() {
+    const el = $('cheat-status');
+    if (!el) return;
+    const active = Object.keys(cheats).filter((k) => cheats[k]);
+    el.textContent = active.length ? `Active: ${active.join(', ').toUpperCase()}` : 'No cheats active.';
+  }
+
   const sel = {
     mode: 'ffa',
     map: 'complex',
     difficulty: 'veteran',
     primary: profile.primary || 'ar',
+    playerCount: 8,
   };
 
   const yearEl = $('year');
@@ -241,6 +270,13 @@ export function initPortal(game, audio) {
         `<button type="button" class="pill${sel.difficulty === id ? ' active' : ''}" data-diff="${id}">${DIFFICULTIES[id].label}</button>`
       ).join('');
     }
+    const countEl = $('start-count');
+    if (countEl) {
+      const opts = [2,4,6,8,10,12,16];
+      countEl.innerHTML = opts.map((n) =>
+        `<button type="button" class="pill${sel.playerCount === n ? ' active' : ''}" data-count="${n}">${n}</button>`
+      ).join('');
+    }
     const hint = $('start-loadout-hint');
     if (hint) hint.textContent = modeHint();
   }
@@ -255,6 +291,10 @@ export function initPortal(game, audio) {
     game.settings.name = profile.name;
     game.settings.sensitivity = settings.sens;
     game.settings.serverRegion = settings.server;
+    game.settings.playerCount = sel.playerCount || 8;
+    game.settings.allGuns = !!cheats.allGuns;
+    game.settings.godMode = !!cheats.godMode;
+    game.godMode = !!cheats.godMode;
     game.audio.setVolume(settings.volume);
   }
 
@@ -288,6 +328,16 @@ export function initPortal(game, audio) {
         const b = e.target.closest('[data-diff]');
         if (!b) return;
         sel.difficulty = b.dataset.diff;
+        audio.uiClick();
+        renderStart();
+      });
+    }
+    const countEl = $('start-count');
+    if (countEl) {
+      countEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-count]');
+        if (!b) return;
+        sel.playerCount = Number(b.dataset.count);
         audio.uiClick();
         renderStart();
       });
@@ -370,7 +420,7 @@ export function initPortal(game, audio) {
   function renderWeaponList() {
     const list = $('weapon-list');
     if (!list) return;
-    list.innerHTML = ['ar', 'shotgun', 'sniper', 'pistol', 'golden'].map((id) => {
+    list.innerHTML = Object.keys(WEAPONS).map((id) => {
       const w = WEAPONS[id];
       const selected = sel.primary === id;
       const tag = id === 'golden' ? 'RARE SPAWN' : id === 'pistol' ? 'SECONDARY' : 'PRIMARY';
@@ -519,11 +569,95 @@ export function initPortal(game, audio) {
       </tr>`).join('');
   }
 
-  function bindLb() {
+      function bindLb() {
     const g = $('tab-global');
     const f = $('tab-friends');
     if (g) g.addEventListener('click', () => { lbTab = 'global'; audio.uiClick(); renderLb(); });
     if (f) f.addEventListener('click', () => { lbTab = 'friends'; audio.uiClick(); renderLb(); });
+  }
+
+  function bindCheat() {
+    function apply(cd) {
+      if (!cd) return;
+      const code = String(cd).trim().toUpperCase();
+      let msg = '';
+      let bad = false;
+      switch (code) {
+        case 'ALLGUNS':
+          cheats.allGuns = true;
+          profile.points = Math.max(profile.points, 0);
+          saveCheats(); saveProfile(profile);
+          game.settings.allGuns = true;
+          // ensure all primary weapons are selectable; update UI
+          renderQuickLoadout(); renderLoadout(); renderSkins(); updateRating();
+          msg = 'ALLGUNS: all weapons and Golden Gun unlocked.';
+          break;
+        case 'MAXPTS':
+          profile.points += 10000;
+          cheats.maxPts = true;
+          saveProfile(profile); saveCheats();
+          msg = '+10000 reward points granted.';
+          break;
+        case 'GODMODE':
+          cheats.godMode = !cheats.godMode;
+          game.godMode = cheats.godMode;
+          game.settings.godMode = cheats.godMode;
+          saveCheats();
+          msg = `GODMODE: ${cheats.godMode ? 'ON' : 'OFF'}.`;
+          break;
+        case 'SQUAD4':
+          sel.mode = 'squad';
+          sel.playerCount = 8;
+          saveProfile(profile); saveSettings(settings);
+          applySettings();
+          renderModeCards(); renderStart();
+          msg = 'SQUAD4: 4v4 squad mode set.';
+          break;
+        case 'BOTS16':
+          sel.playerCount = 16;
+          saveSettings(settings); applySettings();
+          msg = 'BOTS16: max lobby size 16.';
+          break;
+        case 'BGMIHD':
+          if (game.swas) game.swas.setMode('ultra');
+          msg = 'BGMIHD: High/Ultra PBR + SWAS Ultra.';
+          break;
+        case 'RESETCHEATS':
+          cheats = { allGuns: false, godMode: false, maxPts: false, squad4: false, bots16: false, bgmihd: false };
+          for (const k of Object.keys(cheats)) saveCheats ? saveCheats() : {};
+          // reset all game state
+          game.settings.allGuns = false; game.settings.godMode = false;
+          game.godMode = false; profile.points = Math.max(profile.points - 10000, 0);
+          saveProfile(profile); saveCheats();
+          renderSkins(); renderLoadout(); updateCheatStatus();
+          msg = 'CHEATS RESET.';
+          break;
+        default:
+          msg = `Unknown code: ${code}`;
+          bad = true;
+      }
+      showToast(msg, bad);
+      updateCheatStatus();
+    }
+
+    // portal apply
+    const cEl = $('cheat-input');
+    if (cEl) {
+      cEl.addEventListener('keypress', (e) => { if (e.key === 'Enter') { apply(cEl.value); cEl.value = ''; } });
+      $('cheat-apply').addEventListener('click', () => { apply(cEl.value); cEl.value = ''; });
+    }
+    // pause apply
+    const cp = $('cheat-input-pause');
+    if (cp) {
+      cp.addEventListener('keypress', (e) => { if (e.key === 'Enter') { apply(cp.value); cp.value = ''; } });
+      $('cheat-apply-pause').addEventListener('click', () => { apply(cp.value); cp.value = ''; });
+    }
+    // settings apply
+    const cs = $('cheat-input-settings');
+    if (cs) {
+      cs.addEventListener('keypress', (e) => { if (e.key === 'Enter') { apply(cs.value); cs.value = ''; } });
+      $('cheat-apply-settings').addEventListener('click', () => { apply(cs.value); cs.value = ''; });
+    }
   }
 
   // ---------------- settings: SWAS + sliders + audio/fullscreen ----------------
@@ -748,6 +882,7 @@ export function initPortal(game, audio) {
   bindSkins();
   bindLb();
   bindSettings();
+  bindCheat();
   bindFlow();
   bindLiveBadge();
 

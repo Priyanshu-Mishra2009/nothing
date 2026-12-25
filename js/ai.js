@@ -64,10 +64,11 @@ function getGeo() {
 }
 
 export class Bot {
-  constructor(id, name, diff, scene) {
+  constructor(id, name, diff, scene, team = 1) {
     this.id = id;
     this.name = name;
     this.diff = diff;
+    this.team = team;
     this.maxHp = diff.health;
     this.hp = this.maxHp;
 
@@ -116,11 +117,15 @@ export class Bot {
       color: 0x9a9a8a, map: camoMap, roughness: 0.88, metalness: 0.05,
       emissive: 0x000000, emissiveIntensity: 0.0,
     });
-    const vestMat = new THREE.MeshStandardMaterial({ color: 0x2f3529, roughness: 0.86, metalness: 0.1 });
+    const vestMat = new THREE.MeshStandardMaterial({
+      color: this.team === 0 ? 0x2f3a52 : 0x2f3529, roughness: 0.86, metalness: 0.1,
+    });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.82, metalness: 0.12 });
     const helmetMat = new THREE.MeshStandardMaterial({ color: 0x343a2c, roughness: 0.8, metalness: 0.15 });
     const visorMat = new THREE.MeshStandardMaterial({
-      color: 0xff4757, emissive: 0xff2a3c, emissiveIntensity: 1.8, roughness: 0.3,
+      color: this.team === 0 ? 0x3fa4ff : 0xff4757,
+      emissive: this.team === 0 ? 0x2a6cff : 0xff2a3c,
+      emissiveIntensity: 1.8, roughness: 0.3,
     });
     const gunMat = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.5, metalness: 0.65 });
     this.mats = { armorMat, vestMat, darkMat, helmetMat, visorMat, gunMat };
@@ -364,6 +369,39 @@ export class Bot {
     const player = game.player;
     const nav = game.world.nav;
 
+    // ---- choose a target based on team ----
+    let targetPos = null;
+    let targetEyeY = 1.45;
+    let targetAlive = false;
+    let targetBot = null;
+    let targetIsPlayer = false;
+    if (this.team === 0) {
+      // friendly: nearest enemy bot
+      let bestD = Infinity;
+      for (const b of game.bots) {
+        if (b === this || b.dead || b.team === this.team) continue;
+        const d = Math.hypot(b.pos.x - this.pos.x, b.pos.z - this.pos.z);
+        if (d < bestD) { bestD = d; targetBot = b; }
+      }
+      if (targetBot) { targetPos = targetBot.pos; targetEyeY = EYE_Y; targetAlive = !targetBot.dead; }
+    } else {
+      // enemy: nearest player or friendly bot
+      let bestD = Infinity;
+      if (player.alive) {
+        const d = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
+        bestD = d; targetIsPlayer = true; targetPos = player.pos; targetEyeY = player.crouching ? 1.05 : 1.45; targetAlive = true;
+      }
+      for (const b of game.bots) {
+        if (b.dead || b.team !== 0) continue;
+        const d = Math.hypot(b.pos.x - this.pos.x, b.pos.z - this.pos.z);
+        if (d < bestD) { bestD = d; targetIsPlayer = false; targetBot = b; targetPos = b.pos; targetEyeY = EYE_Y; targetAlive = true; }
+      }
+      if (!targetPos && player.alive) { targetIsPlayer = true; targetPos = player.pos; targetEyeY = player.crouching ? 1.05 : 1.45; targetAlive = true; }
+    }
+    if (!targetPos) { targetPos = player.pos; targetEyeY = 1.45; targetAlive = player.alive; }
+    this.currentTargetBot = targetBot;
+    this.currentTargetIsPlayer = targetIsPlayer;
+
     if (this.hitFlash > 0) {
       this.hitFlash -= dt;
       const k = Math.max(0, this.hitFlash / 0.14);
@@ -378,18 +416,17 @@ export class Bot {
 
     // ---- perception ----
     _eye.set(this.pos.x, EYE_Y, this.pos.z);
-    const pEyeY = player.crouching ? 1.05 : 1.45;
-    _target.set(player.pos.x, player.pos.y + pEyeY, player.pos.z);
-    const dx = player.pos.x - this.pos.x;
-    const dz = player.pos.z - this.pos.z;
+    _target.set(targetPos.x, targetPos.y + targetEyeY, targetPos.z);
+    const dx = targetPos.x - this.pos.x;
+    const dz = targetPos.z - this.pos.z;
     const dist = Math.hypot(dx, dz) || 0.001;
 
     this.losTimer -= dt;
     if (this.losTimer <= 0) {
       this.losTimer = 0.11 + Math.random() * 0.06;
-      this.los = player.alive && dist < 70 && game.hasLOS(_eye, _target);
+      this.los = targetAlive && dist < 70 && game.hasLOS(_eye, _target);
     }
-    if (!player.alive) this.los = false;
+    if (!targetAlive) this.los = false;
     if (this.los && !this.prevLos) this.reactTimer = this.diff.reaction;
     this.prevLos = this.los;
     this.reactTimer = Math.max(0, this.reactTimer - dt);
@@ -419,7 +456,8 @@ export class Bot {
       this.coverTimer -= dt;
       if (this.coverTimer <= 0 || !this.coverTarget) {
         this.coverTimer = 1.4 + Math.random() * 0.4;
-        const cover = game.findCover(this.pos, player.pos);
+        const threat = targetPos || player.pos;
+        const cover = game.findCover(this.pos, threat);
         this.coverTarget = cover;
         this.path = cover ? nav.findPath(this.pos, cover) : [];
         this.pathIdx = 0;
@@ -456,7 +494,8 @@ export class Bot {
       this.repathTimer -= dt;
       if (this.repathTimer <= 0 || this.path.length === 0) {
         this.repathTimer = 0.7 + Math.random() * 0.5;
-        this.path = nav.findPath(this.pos, player.pos);
+        const goal = this.team === 0 ? player.pos : (targetPos || player.pos);
+        this.path = nav.findPath(this.pos, goal);
         this.pathIdx = 0;
       }
       const wp = this._nextWaypoint();
@@ -575,7 +614,8 @@ export class Bot {
 
     if (hit) {
       const dmg = sniper ? this.diff.damage * 3.0 : this.diff.damage;
-      game.damagePlayer(dmg, this.pos, this.name);
+      if (this.currentTargetIsPlayer) game.damagePlayer(dmg, this.pos, this.name);
+      else if (this.currentTargetBot) game.damageBot(this.currentTargetBot, dmg, this.pos, this.team);
     }
   }
 

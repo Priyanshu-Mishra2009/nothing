@@ -978,3 +978,27 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- cheat code row ---------- */
+.cheat-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.cheat-input {
+  flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px;
+  background: rgba(0,0,0,0.35); border: 1px solid rgba(182,255,60,0.25);
+  color: #eaf2ff; font-family: inherit; font-size: 13px; letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cheat-input:focus { outline: none; border-color: rgba(182,255,60,0.6); }
+.cheat-hint { font-size: 11px; opacity: 0.6; margin: 4px 0 0; }
+.pause-cheat { justify-content: center; max-width: 420px; margin: 10px auto; }
+.pause-cheat .cheat-input { max-width: 220px; }
+
+/* ---------- toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+  background: rgba(10,14,20,0.92); border: 1px solid rgba(182,255,60,0.4);
+  color: #eaf2ff; padding: 10px 18px; border-radius: 10px; font-size: 13px;
+  letter-spacing: 0.04em; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+  z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.bad { border-color: rgba(255,77,94,0.5); }

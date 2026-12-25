@@ -36,6 +36,9 @@ const PROP_DIMS = {
   barrel: { w: 0.72, d: 0.72, h: 1.15 },
   crate: { w: 1.3, d: 1.3, h: 1.2 },
   lamp: { w: 0.44, d: 0.44, h: 6.2 },
+  tree: { w: 1.6, d: 1.6, h: 4.6 },
+  bush: { w: 1.2, d: 1.2, h: 0.8 },
+  loot: { w: 1.4, d: 1.0, h: 1.0 },
 };
 function propBox(p) {
   const m = PROP_DIMS[p.type] || PROP_DIMS.barrel;
@@ -109,6 +112,13 @@ const complexBoxes = [
 
 const complexProps = [
   P(-19, -19, 'container'),
+  P(-24, -6, 'tree', 0.4),
+  P(22, 14, 'tree', 1.1),
+  P(-6, 24, 'tree', 0.7),
+  P(12, -22, 'bush'),
+  P(-14, 6, 'bush'),
+  P(8, 18, 'loot'),
+  P(-20, 2, 'loot'),
   P(18, 12, 'container', Math.PI / 2),
   P(7, -25.6, 'car', 0),
   P(-8, 25.6, 'car', 0),
@@ -126,11 +136,11 @@ const complexMap = {
   tag: 'CQB Warehouse',
   desc: 'A decaying industrial block with wet cracked asphalt. A central room houses the Golden Gun, rusted containers give cover, and two sniper towers watch opposite corners.',
   theme: 'complex',
-  sky: 0x1c2534,
-  fog: [0x36465a, 32, 100],
-  fogDensity: 0.013,
+  sky: 0x3a4a5a,
+  fog: [0xb89a7a, 32, 100],
+  fogDensity: 0.012,
   ground: 0x2b323c,
-  light: { hemi: 0xcfe0f0, hemiGround: 0x2a313c, hemiI: 1.15, sun: 0xfff1dc, sunI: 2.4 },
+  light: { hemi: 0xffe8c8, hemiGround: 0x3a3128, hemiI: 1.2, sun: 0xffd090, sunI: 2.6 },
   sunPos: [26, 44, 18],
   accent: '#9fb6c9',
   boxes: complexBoxes,
@@ -315,6 +325,10 @@ const desertBoxes = [
 
 const desertProps = [
   P(-13, 21, 'car', 0),
+  P(-20, -12, 'tree', 0.6),
+  P(16, 6, 'tree', 1.3),
+  P(-8, 18, 'bush'),
+  P(10, -16, 'loot'),
   P(15, -22, 'container', 0),
   P(7, -8.5, 'barrel'),
   P(7.8, -9.1, 'barrel'),
@@ -905,6 +919,38 @@ export function buildWorld(def, scene, renderer = null) {
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.62), lampHeadMat);
       head.position.set(0, 5.93, 0.94);
       pg.add(head);
+    } else if (p.type === 'tree') {
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3f24, roughness: 0.9, metalness: 0.05 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f5a2f, roughness: 0.85, metalness: 0.02 });
+      ownedMats.push(trunkMat, leafMat);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 3.2, 8), trunkMat);
+      trunk.position.y = 1.6;
+      trunk.castShadow = true;
+      pg.add(trunk);
+      for (let i = 0; i < 3; i++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5 - i * 0.35, 1.6, 8), leafMat);
+        cone.position.y = 2.6 + i * 1.1;
+        cone.castShadow = true;
+        pg.add(cone);
+      }
+    } else if (p.type === 'bush') {
+      const bushMat = new THREE.MeshStandardMaterial({ color: 0x3a5a30, roughness: 0.9, metalness: 0.02 });
+      ownedMats.push(bushMat);
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), bushMat);
+      bush.position.y = 0.45;
+      bush.scale.set(1, 0.7, 1);
+      bush.castShadow = true;
+      pg.add(bush);
+    } else if (p.type === 'loot') {
+      const lootMat = new THREE.MeshStandardMaterial({ color: 0x8a6a2f, roughness: 0.6, metalness: 0.4, emissive: 0xffb347, emissiveIntensity: 0.4 });
+      ownedMats.push(lootMat);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 0.9), lootMat);
+      box.position.y = 0.45;
+      box.castShadow = true;
+      pg.add(box);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.95), lootMat);
+      lid.position.y = 0.95;
+      pg.add(lid);
     }
     group.add(pg);
   }

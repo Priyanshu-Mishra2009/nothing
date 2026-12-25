@@ -12,7 +12,7 @@ export const THEMES = {
   complex: {
     asphalt: 0x2c3037, concrete: 0x7b8087, brick: 0x7c4534, mortar: 0x8f8b81,
     barrier: 0x9298a0, crate: 0x8a6a3f, container: 0xdfe3e8, sand: 0x8c7c60,
-    skyTop: 0x0d1624, skyMid: 0x4f6078, skyLow: 0x9ba7b4, fogCol: 0x36465a, sun: 0xfff1dc,
+    skyTop: 0x2a3a52, skyMid: 0x8a6a4a, skyLow: 0xc9a078, fogCol: 0xb89a7a, sun: 0xffd090,
   },
   neon: {
     asphalt: 0x15131f, concrete: 0x45425f, brick: 0x59356a, mortar: 0x8580a0,
