@@ -604,6 +604,10 @@ export function initPortal(game, audio) {
           game.settings.godMode = cheats.godMode;
           saveCheats();
           msg = `GODMODE: ${cheats.godMode ? 'ON' : 'OFF'}.`;
+          if (cheats.godMode) {
+            try { game.setAnnounce('CHEAT ACTIVATED: GODMODE', 'Infinite ammo + invulnerability'); } catch (e) {}
+            try { game.audio.announce(); } catch (e) {}
+          }
           break;
         case 'SQUAD4':
           sel.mode = 'squad';
@@ -652,6 +656,26 @@ export function initPortal(game, audio) {
       cp.addEventListener('keypress', (e) => { if (e.key === 'Enter') { apply(cp.value); cp.value = ''; } });
       $('cheat-apply-pause').addEventListener('click', () => { apply(cp.value); cp.value = ''; });
     }
+    // global key buffer for typing cheat codes anywhere
+    let keyBuffer = '';
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Backquote') {
+        e.preventDefault();
+        const inp = $('cheat-input') || $('cheat-input-pause') || $('cheat-input-settings');
+        if (inp) inp.focus();
+        return;
+      }
+      if (e.key && e.key.length === 1 && /[a-z]/i.test(e.key)) {
+        keyBuffer = (keyBuffer + e.key.toLowerCase()).slice(-24);
+        if (keyBuffer.endsWith('godmode')) { apply('GODMODE'); keyBuffer = ''; }
+        else if (keyBuffer.endsWith('allguns')) { apply('ALLGUNS'); keyBuffer = ''; }
+        else if (keyBuffer.endsWith('maxpts')) { apply('MAXPTS'); keyBuffer = ''; }
+      } else {
+        // reset on non-letter to avoid stale partial matches across words
+        if (e.code === 'Space') keyBuffer = '';
+      }
+    });
+
     // settings apply
     const cs = $('cheat-input-settings');
     if (cs) {
@@ -752,6 +776,12 @@ export function initPortal(game, audio) {
         radarOn = !radarOn;
         const wrap = $('radar-wrap') || game.dom['radar-wrap'];
         if (wrap) wrap.classList.toggle('hidden', !radarOn);
+      }
+      if (e.code === 'KeyF' && !e.repeat) {
+        const vp = $('viewport');
+        if (!vp) return;
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else if (vp.requestFullscreen) vp.requestFullscreen().catch(() => {});
       }
     });
   }

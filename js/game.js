@@ -88,13 +88,16 @@ export class Game {
     this._vpH = 720;
 
     this.scene = new THREE.Scene();
+    // GTA V style warm haze / dust atmospheric fog
+    this.scene.fog = new THREE.Fog(0xc9a87a, 22, 150);
     this.camera = new THREE.PerspectiveCamera(BASE_FOV, 16 / 9, 0.05, 340);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
-    this.hemi = new THREE.HemisphereLight(0xdfe8ff, 0x1a1f28, 1.0);
+    this.hemi = new THREE.HemisphereLight(0xffe6c2, 0x2a2218, 0.85);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    // warm golden-hour sunlight
+    this.sun = new THREE.DirectionalLight(0xffd27a, 2.0);
     this.sun.position.set(26, 44, 18);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -140,6 +143,9 @@ export class Game {
     };
     this.teamKills = [0, 0];
     this.godMode = false;
+    this.thirdPerson = false;
+    this.wantedLevel = 0;
+    this.wantedDecay = 0;
     this.onStateChange = null;
     this.onEnd = null;
     this.onKill = null;
@@ -344,6 +350,7 @@ export class Game {
       'mode-label', 'arena-label', 'score-text', 'timer-text', 'announce', 'perf', 'fps-text', 'ping-text',
       'killfeed', 'radar', 'radar-wrap', 'weapon-name', 'ammo-text', 'ammo-reserve', 'ammo-icons',
       'reload-wrap', 'reload-fill', 'weapon-slots', 'crosshair', 'hitmarker', 'dmg-ring', 'hurt', 'scope',
+      'wanted', 'wasted', 'cheat-ind',
     ];
     for (const id of ids) this.dom[id] = document.getElementById(id);
     this.dom.radarCtx = this.dom.radar ? this.dom.radar.getContext('2d') : null;
@@ -442,6 +449,11 @@ export class Game {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     this.input.keys.add(e.code);
 
+    if (e.code === 'KeyV') {
+      this.thirdPerson = !this.thirdPerson;
+      this.setAnnounce(this.thirdPerson ? 'THIRD PERSON' : 'FIRST PERSON', this.thirdPerson ? 'Over-the-shoulder camera' : 'Standard FPS camera');
+      return;
+    }
     if (e.code === 'Digit1') this.equipSlot('primary');
     else if (e.code === 'Digit2') this.equipSlot('secondary');
     else if (e.code === 'Digit3') this.equipSlot('special');
@@ -655,6 +667,10 @@ export class Game {
     this.raceTier = 0;
     this.time = 0;
     this.teamKills = [0, 0];
+    this.wantedLevel = 0;
+    this.wantedDecay = 0;
+    const wasted = this.dom.wasted;
+    if (wasted) wasted.classList.remove('show');
     this.adsT = 0;
     this.viewKick = 0;
     this.muzzleT = 0;
@@ -817,6 +833,8 @@ export class Game {
   }
 
   respawnPlayer() {
+    const wasted = this.dom.wasted;
+    if (wasted) wasted.classList.remove('show');
     const p = this.player;
     const s = this.pickPlayerSpawn();
     p.pos.set(s.x, 0, s.z);
@@ -951,6 +969,7 @@ export class Game {
   startReload() {
     const w = this.weapon;
     if (!w) return;
+    if (this.godMode) return;
     if (w.reloadT > 0) return;
     const def = w.def;
     if (w.mag >= def.mag) return;
@@ -969,13 +988,18 @@ export class Game {
     if (!w) return;
     const def = w.def;
     if (w.cooldown > 0 || w.reloadT > 0) return;
+    if (this.godMode) {
+      w.mag = def.mag;
+      w.reserve = Infinity;
+    }
     if (w.mag <= 0) {
-      if (w.reserve > 0 || (this.settings.mode === 'gunrace' && def.id === 'golden')) this.startReload();
+      if (this.godMode) { w.mag = def.mag; }
+      else if (w.reserve > 0 || (this.settings.mode === 'gunrace' && def.id === 'golden')) this.startReload();
       else { this.audio.empty(); w.cooldown = 0.25; }
-      return;
+      if (!this.godMode) return;
     }
 
-    w.mag--;
+    if (!this.godMode) w.mag--;
     w.cooldown = 60 / def.rpm;
     this.shotsFired++;
     this.audio.shot(def.sound, 1);
@@ -1365,6 +1389,8 @@ export class Game {
     const p = this.player;
     if (!p.alive) return;
     p.alive = false;
+    const wasted = this.dom.wasted;
+    if (wasted) wasted.classList.add('show');
     p.respawnTimer = 3;
     p.crouching = false;
     this.deaths++;
@@ -1377,6 +1403,9 @@ export class Game {
   onBotKilled(bot, headshot, def) {
     if (bot.team === 0) return; // never count friendly (shouldn't happen)
     this.kills++;
+    // wanted level rises with each kill
+    this.wantedLevel = Math.min(5, this.wantedLevel + 1);
+    this.wantedDecay = 12;
     if (MODES[this.settings.mode] && MODES[this.settings.mode].team) this.teamKills[0]++;
     if (headshot) this.headshots++;
     this.score += 100 + (headshot ? 50 : 0);
@@ -1864,6 +1893,13 @@ export class Game {
   update(dt) {
     this.time += dt;
     this.timePlayed += dt;
+    if (this.wantedDecay > 0) {
+      this.wantedDecay -= dt;
+      if (this.wantedDecay <= 0 && this.wantedLevel > 0) {
+        this.wantedLevel = Math.max(0, this.wantedLevel - 1);
+        this.wantedDecay = this.wantedLevel > 0 ? 8 : 0;
+      }
+    }
     const p = this.player;
     const mode = MODES[this.settings.mode];
     this.shake = Math.max(0, this.shake - dt * 2.8);
@@ -1990,6 +2026,22 @@ export class Game {
   _syncCamera() {
     const p = this.player;
     const s = this.shake;
+    if (this.thirdPerson && p.alive) {
+      const sinY = Math.sin(p.yaw);
+      const cosY = Math.cos(p.yaw);
+      const back = 2.6;
+      const right = 0.55;
+      const up = 1.55;
+      // head-bob
+      const bob = Math.sin(this.time * 7.5) * 0.03 * Math.min(1, Math.hypot(p.vel.x, p.vel.z) / 5);
+      const camX = p.pos.x + sinY * back + cosY * right;
+      const camZ = p.pos.z + cosY * back - sinY * right;
+      const camY = p.pos.y + up + bob - this.landDip * 0.12;
+      this.camera.position.set(camX, camY, camZ);
+      this.camera.lookAt(p.pos.x, p.pos.y + 1.45, p.pos.z);
+      this.camera.updateMatrixWorld(true);
+      return;
+    }
     const shX = s > 0.001 ? Math.sin(this.time * 73) * 0.04 * s : 0;
     const shY = s > 0.001 ? Math.sin(this.time * 87 + 1.3) * 0.035 * s : 0;
     this.camera.position.set(p.pos.x + shX, p.pos.y + p.eye - this.landDip * 0.12 + shY, p.pos.z);
@@ -2012,6 +2064,11 @@ export class Game {
     for (const k of Object.keys(this.slots)) {
       const w = this.slots[k];
       if (!w) continue;
+      if (this.godMode) {
+        w.reloadT = 0;
+        w.mag = w.def.mag;
+        w.reserve = Infinity;
+      }
       if (w.cooldown > 0) w.cooldown = Math.max(0, w.cooldown - dt);
       if (w.reloadT > 0) {
         w.reloadT -= dt;
@@ -2054,7 +2111,7 @@ export class Game {
       this.camera.updateProjectionMatrix();
     }
 
-    this.viewGroup.visible = this.state === 'playing' || this.state === 'paused' || this.state === 'armed' || this.state === 'ended';
+    this.viewGroup.visible = (this.state === 'playing' || this.state === 'paused' || this.state === 'armed' || this.state === 'ended') && !this.thirdPerson;
     if (w) {
       const def = w.def;
       const hip = def.hipPos;
@@ -2174,12 +2231,38 @@ export class Game {
     if (d['fps-text']) d['fps-text'].textContent = `${this.fps} FPS`;
     if (d['ping-text']) d['ping-text'].textContent = `${this.ping} MS`;
 
+    // wanted level stars
+    const wantedEl = d.wanted;
+    if (wantedEl) {
+      wantedEl.querySelectorAll('.w-star').forEach((st) => {
+        const i = Number(st.dataset.i);
+        st.classList.toggle('on', i <= this.wantedLevel);
+      });
+      wantedEl.classList.toggle('flash', this.wantedLevel > 0);
+    }
+
+    // cheat indicator
+    const cheatInd = d['cheat-ind'];
+    if (cheatInd) {
+      if (this.godMode) {
+        cheatInd.textContent = '[CHEAT: GODMODE ACTIVE]';
+        cheatInd.classList.add('show');
+      } else {
+        cheatInd.classList.remove('show');
+      }
+    }
+
     // weapon
     const w = this.weapon;
     if (w) {
       if (d['weapon-name']) d['weapon-name'].textContent = w.def.name;
-      if (d['ammo-text']) d['ammo-text'].textContent = String(w.mag);
-      if (d['ammo-reserve']) d['ammo-reserve'].textContent = `/ ${w.reserve}`;
+      if (this.godMode) {
+        if (d['ammo-text']) d['ammo-text'].textContent = '∞';
+        if (d['ammo-reserve']) d['ammo-reserve'].textContent = ' / ∞';
+      } else {
+        if (d['ammo-text']) d['ammo-text'].textContent = String(w.mag);
+        if (d['ammo-reserve']) d['ammo-reserve'].textContent = `/ ${w.reserve}`;
+      }
       if (d.ammoBox) d.ammoBox.classList.toggle('low', w.mag <= Math.max(1, Math.ceil(w.def.mag * 0.2)));
       if (d['ammo-icons']) {
         const pips = Math.min(12, w.def.mag);

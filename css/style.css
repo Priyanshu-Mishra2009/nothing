@@ -1002,3 +1002,66 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .toast.bad { border-color: rgba(255,77,94,0.5); }
+
+/* ---- GTA V inspired overlays ---- */
+.wanted {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 2px;
+  z-index: 6;
+  pointer-events: none;
+}
+.wanted .w-star {
+  font-size: 22px;
+  color: rgba(255,215,0,0.18);
+  text-shadow: 0 0 6px rgba(0,0,0,0.6);
+  transition: color .15s, text-shadow .15s;
+}
+.wanted .w-star.on {
+  color: #ffd23a;
+  text-shadow: 0 0 10px #ff9a00, 0 0 18px #ff5a00;
+}
+.wanted.flash .w-star.on { animation: wantedFlash .35s ease; }
+@keyframes wantedFlash { 0%{transform:scale(1.4)} 100%{transform:scale(1)} }
+
+.wasted {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(90,0,0,0.55) 0%, rgba(0,0,0,0.85) 100%);
+  z-index: 40;
+  pointer-events: none;
+}
+.wasted.show { display: flex; }
+.wasted span {
+  font-family: 'Rajdhani', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(48px, 12vw, 120px);
+  letter-spacing: 0.12em;
+  color: #e33a3a;
+  text-shadow: 0 0 30px #ff0000, 0 4px 0 #400000;
+  animation: wastedIn .6s ease-out;
+}
+@keyframes wastedIn { 0%{opacity:0;transform:scale(1.6)} 100%{opacity:1;transform:scale(1)} }
+
+.cheat-ind {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: monospace;
+  font-size: 11px;
+  color: #ffd23a;
+  background: rgba(0,0,0,0.5);
+  padding: 3px 8px;
+  border: 1px solid #ffd23a66;
+  border-radius: 4px;
+  z-index: 6;
+  pointer-events: none;
+  display: none;
+}
+.cheat-ind.show { display: block; }
