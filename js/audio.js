@@ -1,0 +1,210 @@
+// Procedural Web Audio sound effects — no external files.
+export class AudioFX {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.muted = false;
+    this.noiseBuf = null;
+    this.volume = 0.42;
+  }
+
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      this.ctx = new AC();
+    } catch (err) {
+      this.ctx = null;
+      return;
+    }
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : this.volume;
+    this.master.connect(this.ctx.destination);
+
+    const len = Math.floor(this.ctx.sampleRate * 1.0);
+    this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  resume() {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  setMuted(m) {
+    this.muted = !!m;
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+  }
+
+  _noise(dur, vol, type, f0, f1, delay = 0, q = 1) {
+    if (!this.ctx || this.muted || !this.noiseBuf) return;
+    const t = this.ctx.currentTime + delay;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = type;
+    flt.Q.value = q;
+    flt.frequency.setValueAtTime(Math.max(30, f0), t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(Math.max(0.0001, vol), t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(this.master);
+    src.start(t);
+    src.stop(t + dur + 0.03);
+  }
+
+  _tone(type, f0, f1, dur, vol, delay = 0) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, f0), t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+  }
+
+  // ---------- Weapons ----------
+  shot(kind, gain = 1) {
+    if (!this.ctx) return;
+    const v = gain;
+    switch (kind) {
+      case 'shotgun':
+        this._noise(0.26, 0.8 * v, 'lowpass', 2400, 240, 0, 0.8);
+        this._tone('sawtooth', 120, 38, 0.22, 0.32 * v);
+        this._noise(0.06, 0.35 * v, 'highpass', 3000, 1200);
+        break;
+      case 'sniper':
+        this._noise(0.34, 0.85 * v, 'bandpass', 2000, 160, 0, 0.7);
+        this._tone('sine', 240, 42, 0.32, 0.4 * v);
+        this._noise(0.04, 0.4 * v, 'highpass', 4200, 2000);
+        break;
+      case 'pistol':
+        this._noise(0.1, 0.5 * v, 'lowpass', 2800, 520, 0, 0.8);
+        this._tone('square', 250, 80, 0.08, 0.22 * v);
+        break;
+      case 'golden':
+        this._noise(0.22, 0.7 * v, 'bandpass', 3200, 700, 0, 0.6);
+        this._tone('sine', 1500, 280, 0.24, 0.26 * v);
+        this._tone('triangle', 2200, 500, 0.16, 0.14 * v, 0.02);
+        break;
+      case 'rifle':
+      default:
+        this._noise(0.12, 0.52 * v, 'lowpass', 3400, 520, 0, 0.8);
+        this._tone('square', 165, 58, 0.09, 0.2 * v);
+        break;
+    }
+  }
+
+  enemyShot(dist = 12, sniper = false) {
+    const g = Math.max(0.05, 0.32 * (1 - Math.min(dist, 60) / 70));
+    if (sniper) {
+      this._noise(0.22, g * 0.9, 'bandpass', 1500, 140, 0, 0.7);
+      this._tone('sine', 200, 45, 0.2, g * 0.35);
+    } else {
+      this._noise(0.1, g * 0.8, 'lowpass', 2000, 420, 0, 0.8);
+      this._tone('square', 150, 60, 0.07, g * 0.2);
+    }
+  }
+
+  reload() {
+    this._tone('square', 900, 500, 0.03, 0.1, 0);
+    this._noise(0.05, 0.1, 'bandpass', 1400, 600, 0.06);
+    this._tone('square', 700, 420, 0.035, 0.1, 0.22);
+    this._noise(0.06, 0.12, 'bandpass', 900, 400, 0.3);
+  }
+
+  reloadDone() {
+    this._tone('square', 1100, 700, 0.03, 0.12, 0);
+    this._noise(0.05, 0.12, 'bandpass', 1800, 900, 0.02);
+  }
+
+  empty() {
+    this._tone('square', 1300, 700, 0.03, 0.08, 0);
+  }
+
+  switchWeapon() {
+    this._noise(0.06, 0.12, 'bandpass', 1200, 600, 0);
+    this._tone('square', 600, 420, 0.03, 0.06, 0.01);
+  }
+
+  step(crouch = false) {
+    this._noise(0.07, crouch ? 0.045 : 0.085, 'lowpass', 460, 130, 0, 0.7);
+  }
+
+  land() {
+    this._noise(0.09, 0.13, 'lowpass', 300, 90, 0, 0.7);
+  }
+
+  jump() {
+    this._noise(0.06, 0.05, 'bandpass', 500, 1200, 0, 0.8);
+  }
+
+  // ---------- Feedback ----------
+  hit(head = false) {
+    this._tone('triangle', head ? 1900 : 1450, head ? 1250 : 900, 0.05, 0.2, 0);
+  }
+
+  kill() {
+    this._tone('triangle', 1400, 1000, 0.05, 0.2, 0);
+    this._tone('triangle', 2100, 1500, 0.08, 0.2, 0.06);
+  }
+
+  hurt() {
+    this._tone('sawtooth', 190, 70, 0.18, 0.22, 0);
+    this._noise(0.14, 0.16, 'lowpass', 700, 200, 0, 0.8);
+  }
+
+  death() {
+    this._tone('sawtooth', 320, 60, 0.5, 0.28, 0);
+    this._noise(0.4, 0.25, 'lowpass', 900, 120, 0, 0.8);
+  }
+
+  pickup() {
+    this._tone('sine', 620, 1100, 0.09, 0.16, 0);
+    this._tone('sine', 930, 1500, 0.1, 0.14, 0.07);
+  }
+
+  heal() {
+    this._tone('sine', 480, 760, 0.12, 0.16, 0);
+    this._tone('sine', 640, 980, 0.14, 0.14, 0.1);
+  }
+
+  explosion(dist = 10) {
+    const g = Math.max(0.12, 1 - Math.min(dist, 40) / 45);
+    this._noise(0.75, 0.95 * g, 'lowpass', 1100, 60, 0, 0.8);
+    this._tone('sine', 95, 28, 0.6, 0.5 * g, 0);
+    this._noise(0.12, 0.4 * g, 'highpass', 3200, 1400, 0, 0.8);
+  }
+
+  throwG() {
+    this._noise(0.14, 0.14, 'bandpass', 700, 250, 0, 0.7);
+  }
+
+  bounce() {
+    this._noise(0.04, 0.12, 'bandpass', 1400, 900, 0, 2);
+    this._tone('triangle', 700, 420, 0.035, 0.06, 0);
+  }
+
+  announce() {
+    this._tone('triangle', 780, 780, 0.08, 0.1, 0);
+    this._tone('triangle', 1040, 1040, 0.12, 0.1, 0.09);
+  }
+
+  uiClick() {
+    this._tone('square', 820, 620, 0.025, 0.04, 0);
+  }
+}
