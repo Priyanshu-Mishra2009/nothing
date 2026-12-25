@@ -420,6 +420,7 @@ export function initPortal(game, audio) {
   function renderWeaponList() {
     const list = $('weapon-list');
     if (!list) return;
+    const wEmoji = (w) => ({ assault: '🔫', shotgun: '🔥', sniper: '🎯', pistol: '🔫', golden: '✨', smg: '⚡', lmg: '💀', marksman: '🎯', launcher: '🚀' })[w.kind] || '🔫';
     list.innerHTML = Object.keys(WEAPONS).map((id) => {
       const w = WEAPONS[id];
       const selected = sel.primary === id;
@@ -431,7 +432,7 @@ export function initPortal(game, audio) {
         <div class="weapon-row${selected ? ' selected' : ''}" data-weapon="${id}">
           <span class="w-idx">${PRIMARY_IDS.includes(id) ? 'P' + (PRIMARY_IDS.indexOf(id) + 1) : id === 'pistol' ? 'SEC' : 'GLD'}</span>
           <div class="w-info">
-            <h4>${esc(w.name)}</h4>
+            <h4>${wEmoji(w)} ${esc(w.name)}</h4>
             <p>${esc(w.desc)}</p>
             <div class="w-stats">${stats}</div>
           </div>
@@ -606,6 +607,7 @@ export function initPortal(game, audio) {
           msg = `GODMODE: ${cheats.godMode ? 'ON' : 'OFF'}.`;
           if (cheats.godMode) {
             try { game.setAnnounce('CHEAT ACTIVATED: GODMODE', 'Infinite ammo + invulnerability'); } catch (e) {}
+            try { game.showJohnWick('👑 Rules and consequences... neither apply to me anymore.'); } catch (e) {}
             try { game.audio.announce(); } catch (e) {}
           }
           break;
@@ -682,6 +684,17 @@ export function initPortal(game, audio) {
       cs.addEventListener('keypress', (e) => { if (e.key === 'Enter') { apply(cs.value); cs.value = ''; } });
       $('cheat-apply-settings').addEventListener('click', () => { apply(cs.value); cs.value = ''; });
     }
+    // clickable quick-cheat pills (pause drawer + settings + mobile one-tap)
+    document.querySelectorAll('[data-cheat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.uiClick();
+        apply(btn.dataset.cheat);
+        const key = { GODMODE: 'godMode', ALLGUNS: 'allGuns', MAXPTS: 'maxPts' }[btn.dataset.cheat];
+        if (key) {
+          document.querySelectorAll(`[data-cheat="${btn.dataset.cheat}"]`).forEach((b) => b.classList.toggle('active', !!cheats[key]));
+        }
+      });
+    });
   }
 
   // ---------------- settings: SWAS + sliders + audio/fullscreen ----------------
@@ -753,6 +766,16 @@ export function initPortal(game, audio) {
     }
 
     const vp = $('viewport');
+    const syncFsUi = () => {
+      const on = !!document.fullscreenElement;
+      if (btnFs) {
+        btnFs.textContent = on ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
+        btnFs.classList.toggle('on', on);
+      }
+      const hudFs = $('hud-fs');
+      if (hudFs) hudFs.textContent = on ? '🗗 EXIT FULLSCREEN' : '⛶ MAXIMIZE';
+      setTimeout(() => game._resize(), 60);
+    };
     if (btnFs && vp) {
       if (!vp.requestFullscreen) {
         btnFs.style.display = 'none';
@@ -762,13 +785,19 @@ export function initPortal(game, audio) {
           if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
           else vp.requestFullscreen().catch(() => {});
         });
-        document.addEventListener('fullscreenchange', () => {
-          const on = !!document.fullscreenElement;
-          btnFs.textContent = on ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
-          btnFs.classList.toggle('on', on);
-          setTimeout(() => game._resize(), 60);
-        });
+        document.addEventListener('fullscreenchange', syncFsUi);
       }
+    }
+    const hudFs = $('hud-fs');
+    if (hudFs && vp && vp.requestFullscreen) {
+      hudFs.addEventListener('click', () => {
+        audio.uiClick();
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else vp.requestFullscreen().catch(() => {});
+      });
+      document.addEventListener('fullscreenchange', syncFsUi);
+    } else if (hudFs) {
+      hudFs.style.display = 'none';
     }
 
     document.addEventListener('keydown', (e) => {

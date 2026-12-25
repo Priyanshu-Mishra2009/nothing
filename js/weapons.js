@@ -237,9 +237,49 @@ export const WEAPONS = {
     adsFov: 64, sound: 'pistol', body: 0x2a2f3a, accent: 0x4db8ff,
     muzzleZ: -0.36, hipPos: [0.31, -0.29, -0.6], adsPos: [0, -0.125, -0.32], kick: 0.05,
   },
+  pitviper: {
+    id: 'pitviper', name: 'TTI Pit Viper (Wick Custom)', short: 'PV', slot: 'secondary', kind: 'pistol',
+    desc: 'Ultra-fast tactical 9mm with zero-recoil double-tap precision.',
+    auto: false, damage: 30, headMult: 2.5, rpm: 900, mag: 18, reserveStart: 90, reserveMax: 144,
+    reload: 1.0, pellets: 1, spread: 0.008, adsSpread: 0.002, recoil: 0.006, range: 70,
+    adsFov: 64, sound: 'pistol', body: 0x1a1f2a, accent: 0xc9a87a,
+    muzzleZ: -0.38, hipPos: [0.31, -0.29, -0.6], adsPos: [0, -0.125, -0.32], kick: 0.04,
+  },
+  dragon: {
+    id: 'dragon', name: "Dragon's Breath Benelli M4", short: 'DB', slot: 'primary', kind: 'shotgun',
+    desc: 'Semi-auto incendiary shotgun firing burning pellets.',
+    auto: false, damage: 11, headMult: 1.3, rpm: 120, mag: 6, reserveStart: 30, reserveMax: 48,
+    reload: 2.2, pellets: 7, spread: 0.058, adsSpread: 0.042, recoil: 0.04, range: 30,
+    adsFov: 58, sound: 'shotgun', body: 0x3a2f28, accent: 0xff7a1a,
+    muzzleZ: -0.6, hipPos: [0.33, -0.32, -0.68], adsPos: [0, -0.13, -0.34], kick: 0.09,
+  },
+  m4a1s: {
+    id: 'm4a1s', name: 'M4A1-S Cyber Carbine', short: 'M4S', slot: 'primary', kind: 'assault',
+    desc: 'Suppressed black-ops carbine with tight spread and rapid reload.',
+    auto: true, damage: 20, headMult: 1.9, rpm: 700, mag: 30, reserveStart: 120, reserveMax: 180,
+    reload: 1.6, pellets: 1, spread: 0.009, adsSpread: 0.003, recoil: 0.009, range: 95,
+    adsFov: 52, sound: 'rifle', body: 0x141820, accent: 0x39ffb0,
+    muzzleZ: -0.68, hipPos: [0.33, -0.31, -0.72], adsPos: [0, -0.118, -0.34], kick: 0.05,
+  },
+  minigun: {
+    id: 'minigun', name: 'M134 Vulcan Minigun', short: 'MIN', slot: 'primary', kind: 'lmg',
+    desc: 'Heavy rotary gatling gun with spin-up and devastating fire rate.',
+    auto: true, damage: 16, headMult: 1.5, rpm: 1800, mag: 200, reserveStart: 400, reserveMax: 600,
+    reload: 4.5, pellets: 1, spread: 0.025, adsSpread: 0.015, recoil: 0.012, range: 80,
+    adsFov: 55, sound: 'lmg', body: 0x2a2f33, accent: 0xffc23f,
+    muzzleZ: -0.78, hipPos: [0.34, -0.33, -0.74], adsPos: [0, -0.13, -0.36], kick: 0.07,
+  },
+  rpg7v2: {
+    id: 'rpg7v2', name: 'RPG-7V2 Launcher', short: 'RPG2', slot: 'primary', kind: 'launcher',
+    desc: 'High-velocity rocket with smoke trail and splash damage.',
+    auto: false, damage: 130, headMult: 1, rpm: 25, mag: 1, reserveStart: 4, reserveMax: 8,
+    reload: 3.2, pellets: 1, spread: 0.004, adsSpread: 0.001, recoil: 0.07, range: 130,
+    adsFov: 50, sound: 'rpg', body: 0x2a3a28, accent: 0xff7a1a,
+    muzzleZ: -0.85, hipPos: [0.34, -0.3, -0.7], adsPos: [0, -0.14, -0.36], kick: 0.15,
+  },
 };
 
-export const WEAPON_IDS = ['ar', 'shotgun', 'sniper', 'pistol', 'golden', 'ak', 'm4', 'smg', 'vector', 'lmg', 'pump', 'marksman', 'deagle', 'rpg', 'launcher', 'tactical'];
+export const WEAPON_IDS = ['ar', 'shotgun', 'sniper', 'pistol', 'golden', 'ak', 'm4', 'smg', 'vector', 'lmg', 'pump', 'marksman', 'deagle', 'rpg', 'launcher', 'tactical', 'pitviper', 'dragon', 'm4a1s', 'minigun', 'rpg7v2'];
 
 // Skins are bought with reward points earned from matches.
 export const SKINS = [

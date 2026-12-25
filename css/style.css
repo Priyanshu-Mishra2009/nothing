@@ -1065,3 +1065,78 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   display: none;
 }
 .cheat-ind.show { display: block; }
+
+/* ---- John Wick // Sigma Log subtitle banner ---- */
+.jw-log {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%) translateY(8px);
+  max-width: min(760px, 86%);
+  padding: 8px 18px;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 15px;
+  letter-spacing: 0.3px;
+  color: #f5e6c8;
+  background: linear-gradient(90deg, rgba(8,8,10,0.92), rgba(24,18,8,0.92), rgba(8,8,10,0.92));
+  border-left: 3px solid #d9a520;
+  border-right: 3px solid #d9a520;
+  border-radius: 4px;
+  box-shadow: 0 4px 22px rgba(0,0,0,0.6), 0 0 18px rgba(217,165,32,0.25);
+  text-shadow: 0 1px 2px #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  z-index: 7;
+  text-align: center;
+}
+.jw-log::before {
+  content: 'BABA YAGA // SIGMA LOG';
+  display: block;
+  font-family: monospace;
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #d9a520;
+  margin-bottom: 3px;
+}
+.jw-log.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---- HUD fullscreen button ---- */
+.fs-hud-btn {
+  display: block;
+  margin-left: auto;
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  font-family: monospace;
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  color: #e8eef5;
+  background: rgba(8,12,16,0.72);
+  border: 1px solid rgba(182,255,60,0.45);
+  border-radius: 4px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.fs-hud-btn:hover { background: rgba(182,255,60,0.18); color: #b6ff3c; }
+
+/* ---- quick cheat pills ---- */
+.quick-cheats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.quick-cheats .pill {
+  cursor: pointer;
+  padding: 7px 14px;
+  font-size: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(217,165,32,0.55);
+  background: rgba(30,22,8,0.75);
+  color: #f5e6c8;
+}
+.quick-cheats .pill:hover { background: rgba(217,165,32,0.28); }
+.quick-cheats .pill.active { background: #d9a520; color: #14100a; font-weight: 700; }

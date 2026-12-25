@@ -24,11 +24,11 @@
       <em class="brand-tag">ZERO HOUR</em>
     </a>
     <nav class="topnav" id="topnav" aria-label="Main sections">
-      <button type="button" class="nav-tab active" data-tab="play">PLAY NOW</button>
-      <button type="button" class="nav-tab" data-tab="weapons">WEAPONS</button>
-      <button type="button" class="nav-tab" data-tab="maps">MAPS</button>
-      <button type="button" class="nav-tab" data-tab="leaderboards">LEADERBOARDS</button>
-      <button type="button" class="nav-tab" data-tab="settings">SETTINGS</button>
+      <button type="button" class="nav-tab active" data-tab="play">🎮 PLAY NOW</button>
+      <button type="button" class="nav-tab" data-tab="weapons">🔫 WEAPONS</button>
+      <button type="button" class="nav-tab" data-tab="maps">🗺️ MAPS</button>
+      <button type="button" class="nav-tab" data-tab="leaderboards">🏆 LEADERBOARDS</button>
+      <button type="button" class="nav-tab" data-tab="settings">⚙️ SETTINGS</button>
     </nav>
     <div class="live-badge" id="live-badge" title="Live engine status">
       <i class="live-dot"></i><span id="live-fps">LIVE — 60 FPS</span>
@@ -110,6 +110,7 @@
               </div>
 
               <div class="hud-tr">
+                <button type="button" class="fs-hud-btn" id="hud-fs" title="Toggle fullscreen (F)">⛶ MAXIMIZE</button>
                 <div class="wanted" id="wanted" aria-label="Wanted level">
                   <span class="w-star" data-i="1">★</span><span class="w-star" data-i="2">★</span><span class="w-star" data-i="3">★</span><span class="w-star" data-i="4">★</span><span class="w-star" data-i="5">★</span>
                 </div>
@@ -118,6 +119,7 @@
 
               <div class="wasted" id="wasted" aria-hidden="true"><span>WASTED</span></div>
               <div class="cheat-ind" id="cheat-ind" aria-hidden="true"></div>
+              <div class="jw-log" id="jw-log" aria-live="polite"></div>
 
               <div class="hud-bl">
                 <div class="mode-tag" id="mode-label">FREE-FOR-ALL</div>
@@ -198,6 +200,11 @@
                   <button class="btn primary big" id="btn-resume" type="button">RESUME</button>
                   <button class="btn" id="btn-restart" type="button">Restart match</button>
                   <button class="btn" id="btn-quit" type="button">Quit to menu</button>
+                </div>
+                <div class="quick-cheats" aria-label="Quick cheats">
+                  <button type="button" class="pill" data-cheat="GODMODE">👑 GODMODE</button>
+                  <button type="button" class="pill" data-cheat="ALLGUNS">🔫 ALLGUNS</button>
+                  <button type="button" class="pill" data-cheat="MAXPTS">💎 MAXPTS</button>
                 </div>
                 <div class="cheat-row pause-cheat">
                   <input type="text" id="cheat-input-pause" class="cheat-input" placeholder="Cheat code" autocomplete="off" spellcheck="false">
@@ -333,6 +340,11 @@
               <button type="button" class="btn small" id="cheat-apply-settings">APPLY</button>
             </div>
             <p class="swas-status" id="cheat-status">No cheats active.</p>
+            <div class="quick-cheats" aria-label="Quick cheats">
+              <button type="button" class="pill" data-cheat="GODMODE">👑 GODMODE</button>
+              <button type="button" class="pill" data-cheat="ALLGUNS">🔫 ALLGUNS</button>
+              <button type="button" class="pill" data-cheat="MAXPTS">💎 MAXPTS</button>
+            </div>
           </div>
 
           <div class="setting-block">

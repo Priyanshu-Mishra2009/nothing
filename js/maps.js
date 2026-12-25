@@ -132,7 +132,7 @@ const complexProps = [
 
 const complexMap = {
   id: 'complex',
-  name: 'Abandoned Complex',
+  name: '🏭 Abandoned Complex',
   tag: 'CQB Warehouse',
   desc: 'A decaying industrial block with wet cracked asphalt. A central room houses the Golden Gun, rusted containers give cover, and two sniper towers watch opposite corners.',
   theme: 'complex',
@@ -233,7 +233,7 @@ const neonProps = [
 
 const neonMap = {
   id: 'neon',
-  name: 'Neon Cyber-Street',
+  name: '🌃 Neon Cyber-Street',
   tag: 'Long Lanes',
   desc: 'A rain-slick neon boulevard with side alleys, glowing barriers, wrecked cars and a raised catwalk that overlooks the whole street.',
   theme: 'neon',
@@ -340,7 +340,7 @@ const desertProps = [
 
 const desertMap = {
   id: 'desert',
-  name: 'Desert Outpost',
+  name: '🏜️ Desert Outpost',
   tag: 'Open Sightlines',
   desc: 'A dusty military outpost. A small bunker, shipping container, low compound walls and a tall watchtower with a long stair ramp.',
   theme: 'desert',
@@ -374,13 +374,193 @@ const desertMap = {
   golden: { x: 2, z: 0, y: 0 },
 };
 
+// =====================================================================
+// ARENA 4 — VARANASI: BHU CAMPUS (Heritage Lanes)
+// =====================================================================
+const bhuBoxes = [
+  ...edgeWalls(7.4, 0x6b3f2a),
+  // central temple spire landmark
+  B(0, 0, 4.6, 4.6, 2.2, 0, 0x9c5a3a),
+  B(0, 0, 2.4, 2.4, 16, 2.2, 0xc9a87a),
+  B(0, 0, 3.0, 3.0, 1.6, 0, 0x8a4a2a),
+  // central roundabout low wall
+  B(0, 0, 12, 0.6, 1.1, 0, 0x8a4a2a),
+  B(0, 0, 0.6, 12, 1.1, 0, 0x8a4a2a),
+  // academic blocks (symmetrical)
+  B(-16, -12, 9, 7, 5, 0, 0x9c5a4a),
+  B(16, -12, 9, 7, 5, 0, 0x9c5a4a),
+  B(-16, 12, 9, 7, 5, 0, 0x9c5a4a),
+  B(16, 12, 9, 7, 5, 0, 0x9c5a4a),
+  // colonnade pillars
+  B(-11, -8, 0.6, 0.6, 3.4, 0, 0xb09070),
+  B(-9, -8, 0.6, 0.6, 3.4, 0, 0xb09070),
+  B(9, -8, 0.6, 0.6, 3.4, 0, 0xb09070),
+  B(11, -8, 0.6, 0.6, 3.4, 0, 0xb09070),
+  // grand entry gates
+  B(0, -27.5, 14, 1.2, 7.2, 0, 0x8a4a2a),
+  B(-6, -27.5, 1.6, 1.6, 7.2, 0, 0x6b3f2a),
+  B(6, -27.5, 1.6, 1.6, 7.2, 0, 0x6b3f2a),
+  // cover walls / hedges
+  B(-8, 0, 4, 0.7, 1.6, 0, 0x5a6a3a),
+  B(8, 0, 4, 0.7, 1.6, 0, 0x5a6a3a),
+  B(0, -14, 6, 0.7, 1.5, 0, 0x5a6a3a),
+  B(0, 14, 6, 0.7, 1.5, 0, 0x5a6a3a),
+  B(-22, 0, 0.7, 8, 2.0, 0, 0x9c5a4a),
+  B(22, 0, 0.7, 8, 2.0, 0, 0x9c5a4a),
+  // boulders / crates
+  B(-20, -20, 2.4, 2.0, 1.8, 0, 0x7a5a3a),
+  B(20, 20, 2.4, 2.0, 1.8, 0, 0x7a5a3a),
+  B(-12, 18, 1.8, 1.8, 1.4, 0, 0x7a5a3a),
+  B(12, -18, 1.8, 1.8, 1.4, 0, 0x7a5a3a),
+];
+
+const bhuProps = [
+  P(-24, -24, 'tree', 0.3),
+  P(24, -24, 'tree', 1.0),
+  P(-24, 24, 'tree', 0.7),
+  P(24, 24, 'tree', 1.4),
+  P(-6, -20, 'tree', 0.2),
+  P(6, -20, 'tree', 0.9),
+  P(-4, 21, 'bush'),
+  P(4, 21, 'bush'),
+  P(-10, 4, 'lamp'),
+  P(10, -4, 'lamp'),
+  P(0, 8, 'loot'),
+  P(-18, 0, 'barrel'),
+  P(18, 0, 'barrel'),
+  P(14, 14, 'container', Math.PI / 2),
+];
+
+const bhuMap = {
+  id: 'bhu',
+  name: '🏛️ Varanasi — BHU Campus',
+  tag: 'Heritage Lanes',
+  desc: 'A sunlit university campus: grand arched gates, red-brick academic blocks, tree-lined avenues and a towering temple spire landmark.',
+  theme: 'desert',
+  sky: 0xd9a87a,
+  fog: [0xc9a87a, 24, 130],
+  fogDensity: 0.011,
+  ground: 0x9a7a5a,
+  light: { hemi: 0xffe6c2, hemiGround: 0x4a3a24, hemiI: 1.1, sun: 0xffd27a, sunI: 2.4 },
+  sunPos: [28, 46, 16],
+  accent: '#d9a87a',
+  boxes: bhuBoxes,
+  props: bhuProps,
+  puddles: [
+    { x: -6, z: 6, rx: 2.4, rz: 1.6 },
+    { x: 6, z: -6, rx: 2.4, rz: 1.6 },
+  ],
+  pickups: [
+    { x: -16, z: -12, type: 'health' },
+    { x: 16, z: 12, type: 'health' },
+    { x: -8, z: 8, type: 'armor' },
+    { x: 8, z: -8, type: 'armor' },
+    { x: -20, z: 0, type: 'ammo' },
+    { x: 20, z: 0, type: 'ammo' },
+    { x: 0, z: -20, type: 'ammo' },
+    { x: 0, z: 20, type: 'health' },
+  ],
+  spawns: [
+    { x: -26, z: -26 }, { x: 26, z: -26 }, { x: -26, z: 26 }, { x: 26, z: 26 },
+    { x: -12, z: 0 }, { x: 12, z: 0 }, { x: 0, z: -12 }, { x: 0, z: 12 },
+  ],
+  golden: { x: 0, z: 0, y: 0 },
+};
+
+// =====================================================================
+// ARENA 5 — VARANASI: GANGA GHATS (Riverfront Tiers)
+// =====================================================================
+const ghatsBoxes = [
+  ...edgeWalls(6.5, 0x7a6a5a),
+  // upper terrace havelis
+  B(-18, -20, 11, 7, 4.2, 0, 0xb09070),
+  B(18, -20, 11, 7, 4.2, 0, 0xb09070),
+  // chhatris (domed kiosks)
+  B(-9, -10, 2.6, 2.6, 3.0, 0, 0xa08060),
+  B(9, -10, 2.6, 2.6, 3.0, 0, 0xa08060),
+  B(-9, -10, 3.0, 0.6, 0.8, 3.0, 0xa08060),
+  B(9, -10, 0.6, 3.0, 0.8, 3.0, 0xa08060),
+  // stepped ghats descending toward river (+z)
+  ...stairs(0, -2, 's', 6, 0.32, 1.1, 14, 0x8a7a6a),
+  // lower riverfront wall
+  B(0, 22, 30, 0.8, 1.6, 0, 0x7a6a5a),
+  // moored boats (cover)
+  B(-13, 16, 4.2, 1.9, 1.2, 0, 0x6a4a2a),
+  B(13, 18, 4.2, 1.9, 1.2, 0, 0x6a4a2a),
+  B(-4, 24, 4.0, 1.8, 1.1, 0, 0x6a4a2a),
+  B(6, 24, 4.0, 1.8, 1.1, 0, 0x6a4a2a),
+  // narrow gully choke points
+  B(-5, 4, 0.6, 9, 2.6, 0, 0x8a7a6a),
+  B(5, 8, 0.6, 9, 2.6, 0, 0x8a7a6a),
+  // pavilions
+  B(-20, 4, 6, 6, 3.2, 0, 0xb09070),
+  B(20, 4, 6, 6, 3.2, 0, 0xb09070),
+  // cover crates
+  B(-14, -4, 1.8, 1.8, 1.4, 0, 0x7a6a5a),
+  B(14, -4, 1.8, 1.8, 1.4, 0, 0x7a6a5a),
+  B(-2, 14, 2.0, 2.0, 1.5, 0, 0x7a6a5a),
+  B(2, 14, 2.0, 2.0, 1.5, 0, 0x7a6a5a),
+];
+
+const ghatsProps = [
+  P(-24, -24, 'tree', 0.4),
+  P(24, -24, 'tree', 1.1),
+  P(-12, -22, 'lamp'),
+  P(12, -22, 'lamp'),
+  P(-20, 12, 'barrel'),
+  P(20, 12, 'barrel'),
+  P(0, -14, 'loot'),
+  P(-6, 18, 'bush'),
+  P(6, 18, 'bush'),
+  P(16, -16, 'container', 0),
+];
+
+const ghatsMap = {
+  id: 'ghats',
+  name: '🪔 Varanasi — Ganga Ghats',
+  tag: 'Riverfront Tiers',
+  desc: 'Tiered stone ghats descending to the Ganga: moored boats, ancient havelis, chhatris and narrow gully choke points.',
+  theme: 'desert',
+  sky: 0xd9a87a,
+  fog: [0xc9a87a, 20, 120],
+  fogDensity: 0.012,
+  ground: 0x8a7a6a,
+  light: { hemi: 0xffe6c2, hemiGround: 0x4a3a24, hemiI: 1.05, sun: 0xffd27a, sunI: 2.2 },
+  sunPos: [24, 42, 20],
+  accent: '#c9a87a',
+  boxes: ghatsBoxes,
+  props: ghatsProps,
+  puddles: [
+    { x: 0, z: 18, rx: 8.0, rz: 4.0 },
+    { x: -8, z: 10, rx: 2.0, rz: 1.4 },
+    { x: 8, z: 12, rx: 2.0, rz: 1.4 },
+  ],
+  pickups: [
+    { x: -18, z: -20, type: 'health' },
+    { x: 18, z: -20, type: 'health' },
+    { x: -9, z: -10, type: 'armor' },
+    { x: 9, z: -10, type: 'armor' },
+    { x: -13, z: 16, type: 'ammo' },
+    { x: 13, z: 18, type: 'ammo' },
+    { x: 0, z: 8, type: 'ammo' },
+    { x: 0, z: 24, type: 'health' },
+  ],
+  spawns: [
+    { x: -26, z: -26 }, { x: 26, z: -26 }, { x: -26, z: 26 }, { x: 26, z: 26 },
+    { x: -12, z: 0 }, { x: 12, z: 0 }, { x: 0, z: -18 }, { x: 0, z: 18 },
+  ],
+  golden: { x: 0, z: 14, y: 0 },
+};
+
 export const MAP_DEFS = {
   complex: complexMap,
   neon: neonMap,
   desert: desertMap,
+  bhu: bhuMap,
+  ghats: ghatsMap,
 };
 
-export const MAP_IDS = ['complex', 'neon', 'desert'];
+export const MAP_IDS = ['complex', 'neon', 'desert', 'bhu', 'ghats'];
 
 // =====================================================================
 // World builder: meshes + collision boxes + navigation grid

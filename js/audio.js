@@ -248,6 +248,12 @@ export class AudioFX {
     this._tone('triangle', 1040, 1040, 0.12, 0.1, 0.09);
   }
 
+  bassStinger() {
+    this._tone('sawtooth', 55, 40, 0.7, 0.28, 0);
+    this._tone('sine', 82, 58, 0.85, 0.22, 0.06);
+    this._noise(0.45, 0.18, 'lowpass', 420, 90, 0, 0.9);
+  }
+
   uiClick() {
     this._tone('square', 820, 620, 0.025, 0.04, 0);
   }

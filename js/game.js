@@ -9,43 +9,43 @@ import { getBulletHoleTexture, getSoftDiscTexture, setAnisotropy } from './textu
 // ---------- public mode catalog (used by portal UI too) ----------
 export const MODES = {
   ffa: {
-    id: 'ffa', name: 'Free-For-All', badge: 'FFA',
+    id: 'ffa', name: '🎯 Free-For-All', badge: 'FFA',
     desc: 'Classic deathmatch. Use your full loadout and switch weapons freely.',
     foot: 'First to 20 kills · Full loadout',
     target: 20, time: 300, team: false,
   },
   tdm: {
-    id: 'tdm', name: 'Team Deathmatch', badge: 'TDM',
+    id: 'tdm', name: '👥 Team Deathmatch', badge: 'TDM',
     desc: 'Two teams fight for the most kills. Friendly fire is off.',
     foot: 'First to 30 team kills · 4v4 squads',
     target: 30, time: 300, team: true,
   },
   squad: {
-    id: 'squad', name: 'Squad 4v4', badge: 'SQUAD',
+    id: 'squad', name: '👥 Squad 4v4', badge: 'SQUAD',
     desc: 'You plus 3 friendly AI teammates vs 4 enemy bots. Callouts and follow/hold.',
     foot: 'First to 25 team kills · 4v4 squads',
     target: 25, time: 300, team: true,
   },
   sniper: {
-    id: 'sniper', name: 'Sniper Only', badge: '1 SHOT',
+    id: 'sniper', name: '🎯 Sniper Only', badge: '1 SHOT',
     desc: 'Rail-sniper only. Hold angles, use the high ground and make every shot count.',
     foot: 'First to 12 kills · Rail-sniper only',
     target: 12, time: 300,
   },
   gunrace: {
-    id: 'gunrace', name: 'Gun Race', badge: 'UPGRADE',
+    id: 'gunrace', name: '🔫 Gun Race', badge: 'UPGRADE',
     desc: 'Every kill upgrades your weapon: Pistol to AR to Shotgun to Sniper to Golden Gun.',
     foot: 'First to 10 kills · Auto upgrades',
     target: 10, time: 300,
   },
   thirst: {
-    id: 'thirst', name: 'Thirst', badge: 'DRAIN',
+    id: 'thirst', name: '🩸 Thirst', badge: 'DRAIN',
     desc: 'Your health drains slowly all match. Each kill restores 30 HP.',
     foot: 'First to 15 kills · HP drains',
     target: 15, time: 300, drain: 2.2,
   },
   zerog: {
-    id: 'zerog', name: 'Zero Gravity', badge: 'LOW-G',
+    id: 'zerog', name: '🪐 Zero Gravity', badge: 'LOW-G',
     desc: 'Low gravity and high jumps. Bounce over cover and attack from above.',
     foot: 'First to 20 kills · Low gravity',
     target: 20, time: 300, gravity: -5.5, jump: 11.5,
@@ -146,6 +146,9 @@ export class Game {
     this.thirdPerson = false;
     this.wantedLevel = 0;
     this.wantedDecay = 0;
+    this.killStreak = 0;
+    this._lowHpShown = false;
+    this._jwTimer = null;
     this.onStateChange = null;
     this.onEnd = null;
     this.onKill = null;
@@ -350,7 +353,7 @@ export class Game {
       'mode-label', 'arena-label', 'score-text', 'timer-text', 'announce', 'perf', 'fps-text', 'ping-text',
       'killfeed', 'radar', 'radar-wrap', 'weapon-name', 'ammo-text', 'ammo-reserve', 'ammo-icons',
       'reload-wrap', 'reload-fill', 'weapon-slots', 'crosshair', 'hitmarker', 'dmg-ring', 'hurt', 'scope',
-      'wanted', 'wasted', 'cheat-ind',
+      'wanted', 'wasted', 'cheat-ind', 'jw-log',
     ];
     for (const id of ids) this.dom[id] = document.getElementById(id);
     this.dom.radarCtx = this.dom.radar ? this.dom.radar.getContext('2d') : null;
@@ -669,6 +672,8 @@ export class Game {
     this.teamKills = [0, 0];
     this.wantedLevel = 0;
     this.wantedDecay = 0;
+    this.killStreak = 0;
+    this._lowHpShown = false;
     const wasted = this.dom.wasted;
     if (wasted) wasted.classList.remove('show');
     this.adsT = 0;
@@ -762,6 +767,9 @@ export class Game {
     if (this.dom['killfeed']) this.dom['killfeed'].innerHTML = '';
     if (this.dom['dmg-ring']) this.dom['dmg-ring'].innerHTML = '';
     this._refreshSlotHud();
+    this.killStreak = 0;
+    this._lowHpShown = false;
+    this.showJohnWick('🕶️ People keep asking if I\'m back... Yeah, I\'m thinking I\'m back.');
     this._syncCamera();
     this.updateViewModel(0.016, true);
     this.updateHud(0.016);
@@ -849,6 +857,7 @@ export class Game {
     p.onGround = true;
     p.crouching = false;
     p.pitch = 0;
+    this._lowHpShown = false;
     this._faceCenter();
     for (const k of Object.keys(this.slots)) {
       const w = this.slots[k];
@@ -1365,6 +1374,10 @@ export class Game {
     this.hurtT = Math.max(this.hurtT, 0.4);
     if (fromPos) this.showDamageArc(fromPos);
     this.audio.hurt();
+    if (p.hp > 0 && p.hp < 25 && !this._lowHpShown) {
+      this._lowHpShown = true;
+      this.showJohnWick('🩸 Everything\'s got a price. I\'m still standing.');
+    }
     if (p.hp <= 0) {
       p.hp = 0;
       this.killPlayer(attackerName || 'Enemy');
@@ -1394,8 +1407,10 @@ export class Game {
     p.respawnTimer = 3;
     p.crouching = false;
     this.deaths++;
+    this.killStreak = 0;
     if (MODES[this.settings.mode] && MODES[this.settings.mode].team) this.teamKills[1]++;
     this.audio.death();
+    this.showJohnWick('⚰️ Tell them... tell them all... whoever comes, I\'ll kill them.');
     this.addFeed(`<b class="bad kf-you">${escapeHtml(by || 'Thirst')}</b>${weaponIconSvg('assault')}<span class="kf-victim">YOU</span>`, true);
     this.setAnnounce('YOU ARE DOWN', `Respawning in 3…`);
   }
@@ -1403,6 +1418,14 @@ export class Game {
   onBotKilled(bot, headshot, def) {
     if (bot.team === 0) return; // never count friendly (shouldn't happen)
     this.kills++;
+    this.killStreak++;
+    // John Wick combat banter
+    if (headshot) {
+      const lines = ['🎯 One bullet. One problem solved.', '🎯 Precision isn\'t luck. It\'s discipline.'];
+      this.showJohnWick(lines[Math.floor(Math.random() * lines.length)]);
+    }
+    if (this.killStreak === 3) this.showJohnWick('🔥 They sent a squad. They should have sent an army.');
+    if (this.killStreak === 5) this.showJohnWick('💀 I am not the man you send to kill the Boogeyman. I am the one you send to kill the fucking Boogeyman.');
     // wanted level rises with each kill
     this.wantedLevel = Math.min(5, this.wantedLevel + 1);
     this.wantedDecay = 12;
@@ -2162,6 +2185,16 @@ export class Game {
     el.innerHTML = escapeHtml(title) + (sub ? `<small>${escapeHtml(sub)}</small>` : '');
     el.classList.add('show');
     this.announceT = 2.1;
+  }
+
+  showJohnWick(text) {
+    const el = this.dom['jw-log'];
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    if (this._jwTimer) clearTimeout(this._jwTimer);
+    this._jwTimer = setTimeout(() => { if (el) el.classList.remove('show'); }, 4200);
+    try { this.audio.bassStinger(); } catch (e) { /* ignore */ }
   }
 
   addFeed(html, bad = false) {
