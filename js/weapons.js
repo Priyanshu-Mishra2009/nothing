@@ -288,6 +288,7 @@ export const SKINS = [
   { id: 'neon', name: 'Neon Pulse', cost: 300, body: 0x14161f, accent: 0x39ffb0, emissive: 0x0c3a2c, swatch: 'linear-gradient(135deg,#101820,#39ffb0)' },
   { id: 'inferno', name: 'Inferno', cost: 500, body: 0x2a1008, accent: 0xff7a1a, emissive: 0x3a1204, swatch: 'linear-gradient(135deg,#2a1008,#ff7a1a)' },
   { id: 'gold', name: 'Gold Standard', cost: 800, body: 0xd9a520, accent: 0xfff0a0, emissive: 0x3d2c00, swatch: 'linear-gradient(135deg,#b8860b,#ffe27a)' },
+  { id: 'carbon', name: 'Carbon Black', cost: 650, body: 0x0b0d11, accent: 0x8b93a1, emissive: 0x000000, swatch: 'linear-gradient(135deg,#050608,#3a404a)' },
 ];
 
 export function getSkin(id) {

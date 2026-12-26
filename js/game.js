@@ -140,7 +140,17 @@ export class Game {
       primary: 'ar', secondary: 'pistol', skin: 'standard',
       name: 'PLAYER', sensitivity: 1, serverRegion: 'eu',
       playerCount: 8, allGuns: false, godMode: false,
+      fov: 78, crosshairColor: '#f4fff0', crosshairSize: 9, crosshairGap: 8,
+      music: true, sfx: true,
     };
+    this._isTouch = (typeof window !== 'undefined') && (('ontouchstart' in window) && (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+    this.scoreboardOpen = false;
+    this._sbT = 0;
+    this._lastKiller = '';
+    this._multiCount = 0;
+    this._lastKillAt = -99;
+    this._bossKey = '';
+    this._deathKey = '';
     this.teamKills = [0, 0];
     this.godMode = false;
     this.thirdPerson = false;
@@ -168,7 +178,8 @@ export class Game {
     this.curSlot = null;
     this.weapon = null;
 
-    this.input = { keys: new Set(), fire: false, fireEdge: false, ads: false };
+    this.input = { keys: new Set(), fire: false, fireEdge: false, ads: false, touch: { x: 0, y: 0, active: false }, touchCrouch: false, touchSprint: false };
+    this._lookTouch = null;
     this.adsT = 0;
     this.viewKick = 0;
     this.muzzleT = 0;
@@ -205,6 +216,7 @@ export class Game {
     // match stats
     this.kills = 0;
     this.deaths = 0;
+    this.assists = 0;
     this.headshots = 0;
     this.score = 0;
     this.shotsFired = 0;
@@ -217,6 +229,7 @@ export class Game {
       vel: new THREE.Vector3(0, 0, 0),
       yaw: 0, pitch: 0, eye: EYE,
       onGround: true, crouching: false,
+      slideT: 0, slideCd: 0, slideDirX: 0, slideDirZ: -1,
       hp: 100, maxHp: 100, armor: 100, maxArmor: 100, medkits: 2, grenades: 2,
       alive: true, respawnTimer: 0, spawnProtect: 0,
     };
@@ -232,6 +245,7 @@ export class Game {
 
     this._cacheDom();
     this._bind();
+    this._bindMobile();
     this._initParticles();
     this._loop = this._loop.bind(this);
     this.swas = new SWAS({ apply: (cfg) => this._applySwas(cfg) });
@@ -306,6 +320,12 @@ export class Game {
     }
     if (this.world && this.world.setPuddleIntensity) this.world.setPuddleIntensity(cfg.puddles);
     this._particleBudget = cfg.particles;
+    const farByTier = { low: 170, medium: 230, high: 300, ultra: 340 };
+    const far = farByTier[cfg.tier] || 300;
+    if (Math.abs(this.camera.far - far) > 1) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
     if (this.post) {
       this.post.bloom.strength = cfg.bloomStrength || 0.3;
       this.post.bloom.enabled = cfg.bloom !== false;
@@ -362,6 +382,8 @@ export class Game {
       'reload-wrap', 'reload-fill', 'weapon-slots', 'crosshair', 'hitmarker', 'dmg-ring', 'hurt', 'scope',
       'wanted', 'wasted', 'cheat-ind', 'jw-log',
       'taunt-layer', 'deploy-splash', 'deploy-tagline', 'deploy-villain', 'clutch-banner', 'clutch-text',
+      'scoreboard', 'score-body', 'boss-bar', 'boss-name', 'boss-title', 'boss-fill', 'boss-emoji',
+      'death-info', 'death-meta', 'mobile-controls', 'joy-base', 'joy-knob',
     ];
     for (const id of ids) this.dom[id] = document.getElementById(id);
     this.dom.radarCtx = this.dom.radar ? this.dom.radar.getContext('2d') : null;
@@ -399,6 +421,10 @@ export class Game {
     document.addEventListener('keydown', (e) => this._onKeyDown(e));
     document.addEventListener('keyup', (e) => {
       this.input.keys.delete(e.code);
+      if (e.code === 'Tab') {
+        this.scoreboardOpen = false;
+        if (this.dom.scoreboard) this.dom.scoreboard.classList.remove('show');
+      }
     });
 
     document.addEventListener('mousemove', (e) => this._onMouseMove(e));
@@ -429,6 +455,112 @@ export class Game {
     });
   }
 
+  _bindMobile() {
+    if (!this._isTouch) return;
+    if (this.dom.viewport) this.dom.viewport.classList.add('touch');
+    const joy = this.dom['joy-base'];
+    const knob = this.dom['joy-knob'];
+    let joyId = null;
+    const setJoy = (t) => {
+      const r = joy.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const max = r.width * 0.36;
+      let dx = t.clientX - cx;
+      let dy = t.clientY - cy;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > max) { dx = (dx / d) * max; dy = (dy / d) * max; }
+      this.input.touch.x = dx / max;
+      this.input.touch.y = dy / max;
+      this.input.touch.active = true;
+      if (knob) knob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    };
+    if (joy) {
+      joy.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        joyId = e.pointerId;
+        try { joy.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        setJoy(e);
+      });
+      joy.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) setJoy(e); });
+      const endJoy = (e) => {
+        if (e.pointerId !== joyId) return;
+        joyId = null;
+        this.input.touch.x = 0; this.input.touch.y = 0; this.input.touch.active = false;
+        if (knob) knob.style.transform = 'translate(0px, 0px)';
+      };
+      joy.addEventListener('pointerup', endJoy);
+      joy.addEventListener('pointercancel', endJoy);
+    }
+    // touch look on the right side of the canvas
+    const startLook = (e) => {
+      if (this.state !== 'playing' || !this._isTouch) return;
+      for (const t of e.changedTouches) {
+        if (this._lookTouch) break;
+        if (t.clientX > window.innerWidth * 0.4) {
+          this._lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+          break;
+        }
+      }
+    };
+    const moveLook = (e) => {
+      if (!this._lookTouch || this.state !== 'playing') return;
+      for (const t of e.changedTouches) {
+        if (t.identifier !== this._lookTouch.id) continue;
+        const dx = t.clientX - this._lookTouch.x;
+        const dy = t.clientY - this._lookTouch.y;
+        this._lookTouch.x = t.clientX;
+        this._lookTouch.y = t.clientY;
+        const p = this.player;
+        if (!p.alive) continue;
+        const sens = 0.0042 * (this.settings.sensitivity || 1) * (this.adsT > 0.5 ? 0.6 : 1);
+        p.yaw -= dx * sens;
+        p.pitch = clamp(p.pitch - dy * sens, -1.45, 1.45);
+      }
+      if (e.cancelable) e.preventDefault();
+    };
+    const endLook = (e) => {
+      if (!this._lookTouch) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === this._lookTouch.id) { this._lookTouch = null; break; }
+      }
+    };
+    this.canvas.addEventListener('touchstart', startLook, { passive: true });
+    this.canvas.addEventListener('touchmove', moveLook, { passive: false });
+    this.canvas.addEventListener('touchend', endLook, { passive: true });
+    this.canvas.addEventListener('touchcancel', endLook, { passive: true });
+
+    const wrap = this.dom['mobile-controls'];
+    if (!wrap) return;
+    wrap.querySelectorAll('[data-act]').forEach((btn) => {
+      const act = btn.dataset.act;
+      const down = (e) => {
+        e.preventDefault();
+        if (this.state !== 'playing' && act !== 'pause') return;
+        if (act === 'fire') { this.input.fire = true; this.input.fireEdge = true; btn.classList.add('on'); }
+        else if (act === 'sprint') { this.input.touchSprint = true; btn.classList.add('on'); }
+        else if (act === 'jump') { this.input.keys.add('Space'); setTimeout(() => this.input.keys.delete('Space'), 130); btn.classList.add('on'); setTimeout(() => btn.classList.remove('on'), 130); }
+        else if (act === 'crouch') { this.input.touchCrouch = !this.input.touchCrouch; btn.classList.toggle('on', this.input.touchCrouch); }
+        else if (act === 'reload') { this.startReload(); }
+        else if (act === 'switch') { this.switchSlot(1); }
+        else if (act === 'fullscreen') {
+          const vp = this.dom.viewport;
+          if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+          else if (vp && vp.requestFullscreen) vp.requestFullscreen().catch(() => {});
+        } else if (act === 'pause') { this.pause(); }
+      };
+      const up = (e) => {
+        if (e) e.preventDefault();
+        if (act === 'fire') { this.input.fire = false; btn.classList.remove('on'); }
+        else if (act === 'sprint') { this.input.touchSprint = false; btn.classList.remove('on'); }
+      };
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+      btn.addEventListener('pointerleave', up);
+    });
+  }
+
   _resize() {
     const vp = this.dom.viewport || this.canvas.parentElement;
     if (!vp) return;
@@ -446,12 +578,14 @@ export class Game {
     if (e.code === 'Tab') {
       if (this.state === 'playing') {
         e.preventDefault();
-        this.pause();
+        this.scoreboardOpen = true;
+        this._sbT = 0;
+        this.renderScoreboard();
+        if (this.dom.scoreboard) this.dom.scoreboard.classList.add('show');
         return;
       }
-      if (this.state === 'paused') {
+      if (e.code === 'Tab' && this.state === 'paused') {
         e.preventDefault();
-        this.resume();
         return;
       }
     }
@@ -520,10 +654,29 @@ export class Game {
     if (this.state === s) return;
     this.state = s;
     if (this.dom.viewport) this.dom.viewport.dataset.state = s;
+    if (s === 'playing') {
+      try {
+        if (this.audio.musicEnabled) this.audio.startMusic();
+        this.audio.setMusicIntensity(0.2 + Math.min(5, this.wantedLevel) * 0.16);
+      } catch (err) { /* ignore */ }
+    } else {
+      try { this.audio.stopMusic(); } catch (err) { /* ignore */ }
+    }
+    if (s !== 'playing') {
+      this.scoreboardOpen = false;
+      if (this.dom.scoreboard) this.dom.scoreboard.classList.remove('show');
+      this.input.fire = false;
+      this.input.ads = false;
+    }
     if (this.onStateChange) this.onStateChange(s);
   }
 
   requestLock() {
+    if (this._isTouch) {
+      this.input.keys.clear();
+      this.setState('playing');
+      return;
+    }
     try {
       const res = this.canvas.requestPointerLock();
       if (res && typeof res.catch === 'function') {
@@ -624,6 +777,7 @@ export class Game {
       score: this.score,
       kills: this.kills,
       deaths: this.deaths,
+      assists: this.assists,
       headshots: this.headshots,
       accuracy,
       target: mode.target,
@@ -690,10 +844,20 @@ export class Game {
     // stats
     this.kills = 0;
     this.deaths = 0;
+    this.assists = 0;
     this.headshots = 0;
     this.score = 0;
     this.shotsFired = 0;
     this.shotsHit = 0;
+    this._lastKiller = '';
+    this._multiCount = 0;
+    this._lastKillAt = -99;
+    this._bossKey = '';
+    this._deathKey = '';
+    this.scoreboardOpen = false;
+    if (this.dom.scoreboard) this.dom.scoreboard.classList.remove('show');
+    if (this.dom['boss-bar']) this.dom['boss-bar'].classList.remove('show');
+    if (this.dom['death-info']) this.dom['death-info'].classList.remove('show');
     this.matchTime = mode.time;
     this.timePlayed = 0;
     this.raceTier = 0;
@@ -727,9 +891,18 @@ export class Game {
     p.spawnProtect = 1.2;
     p.vel.set(0, 0, 0);
     p.crouching = false;
+    p.slideT = 0;
+    p.slideCd = 0;
     p.eye = EYE;
     p.onGround = true;
     p.pitch = 0;
+    this.input.touchCrouch = false;
+    this.input.touch.x = 0;
+    this.input.touch.y = 0;
+    this.input.touch.active = false;
+    this.input.fire = false;
+    this.input.ads = false;
+    this._lookTouch = null;
     const sp = def.spawns[0] || { x: 0, z: 0 };
     p.pos.set(sp.x, 0, sp.z);
     p.yaw = Math.atan2(-p.pos.x, -p.pos.z) + Math.PI; // face arena center
@@ -805,8 +978,37 @@ export class Game {
     this._tauntCooldown = 0;
     this.showJohnWick('🕶️ People keep asking if I\'m back... Yeah, I\'m thinking I\'m back.');
     this._syncCamera();
+    this.applyCrosshairStyle();
     this.updateViewModel(0.016, true);
     this.updateHud(0.016);
+  }
+
+  applyCrosshairStyle() {
+    const el = this.dom.crosshair;
+    if (!el) return;
+    const size = clamp(Number(this.settings.crosshairSize) || 9, 4, 16);
+    const gap = clamp(Number(this.settings.crosshairGap) || 8, 2, 20);
+    el.style.setProperty('--ch-color', this.settings.crosshairColor || '#f4fff0');
+    el.style.setProperty('--ch-size', `${size}px`);
+    el.style.setProperty('--ch-gap', `${gap}px`);
+    el.style.setProperty('--ch-thick', `${size >= 12 ? 3 : 2}px`);
+  }
+
+  renderScoreboard() {
+    const body = this.dom['score-body'];
+    if (!body) return;
+    const rows = [{
+      name: this.settings.name || 'PLAYER', you: true,
+      kills: this.kills, deaths: this.deaths, assists: this.assists, score: this.score,
+    }];
+    for (const b of this.bots) {
+      rows.push({
+        name: b.team === 0 ? `${b.name} [ALLY]` : `${b.villain ? b.villain.emoji : ''} ${b.name}`,
+        you: false, kills: b.kills || 0, deaths: b.deaths || 0, assists: 0, score: (b.kills || 0) * 100,
+      });
+    }
+    rows.sort((a, b) => b.kills - a.kills || b.score - a.score);
+    body.innerHTML = rows.slice(0, 16).map((r, i) => `<tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td>${escapeHtml(r.name)}</td><td>${r.kills}</td><td>${r.deaths}</td><td>${r.assists || 0}</td><td>${r.score}</td></tr>`).join('');
   }
 
   _faceCenter() {
@@ -889,7 +1091,11 @@ export class Game {
     p.respawnTimer = 0;
     p.spawnProtect = 1.2;
     p.onGround = true;
+    if (this.dom['death-info']) this.dom['death-info'].classList.remove('show');
+    this._deathKey = '';
     p.crouching = false;
+    p.slideT = 0;
+    p.slideCd = 0;
     p.pitch = 0;
     this._lowHpShown = false;
     this._faceCenter();
@@ -1061,6 +1267,7 @@ export class Game {
 
     // camera basis
     this.camera.updateMatrixWorld(true);
+    if (this.scene) this.scene.updateMatrixWorld(true);
     const origin = this._v1.setFromMatrixPosition(this.camera.matrixWorld).clone();
     const fwd = new THREE.Vector3();
     this.camera.getWorldDirection(fwd);
@@ -1070,7 +1277,7 @@ export class Game {
     const spread = this.adsT > 0.5 ? def.adsSpread : def.spread;
     const muzzleWorld = new THREE.Vector3();
     if (w.vm && w.vm.group.parent) {
-      w.vm.group.updateWorldMatrix(true, false);
+      w.vm.group.updateWorldMatrix(true, true);
       muzzleWorld.copy(w.vm.muzzle).applyMatrix4(w.vm.group.matrixWorld);
     } else {
       muzzleWorld.copy(origin);
@@ -1078,6 +1285,7 @@ export class Game {
     // shell ejection, barrel smoke and recoil screen shake
     const ejectWorld = new THREE.Vector3();
     if (w.vm && w.vm.group.parent) {
+      w.vm.group.updateWorldMatrix(true, true);
       ejectWorld.copy(w.vm.eject).applyMatrix4(w.vm.group.matrixWorld);
     } else {
       ejectWorld.copy(origin);
@@ -1089,6 +1297,7 @@ export class Game {
     let hitAny = false;
     let killedAny = false;
     let headHit = false;
+    let lastHitPoint = null;
 
     for (let i = 0; i < def.pellets; i++) {
       const dir = fwd.clone()
@@ -1100,6 +1309,7 @@ export class Game {
         if (res.bot.team === 0) continue; // friendly fire off
         const isHead = res.part === 'head';
         const dmg = def.damage * (isHead ? def.headMult : 1);
+        res.bot.playerHitT = this.timePlayed;
         const died = res.bot.takeDamage(dmg, p.pos);
         hitAny = true;
         if (isHead) headHit = true;
@@ -1115,9 +1325,16 @@ export class Game {
           this.spawnBulletHole(res.point, res.normal);
         }
       }
+      if (i === 0) lastHitPoint = res.point;
       if (i === 0 && def.pellets === 1) {
         this.tracer(muzzleWorld, res.point, def.gold ? 0xffd257 : 0xffe0a0, def.sound === 'sniper' ? 0.1 : 0.05);
       }
+    }
+
+    // Launchers detonate at the impact point with splash damage.
+    if (def.kind === 'launcher' && lastHitPoint) {
+      const ep = lastHitPoint.clone();
+      if (ep.distanceTo(p.pos) > 2.2) this._explode(ep, 0);
     }
 
     if (hitAny) {
@@ -1328,6 +1545,7 @@ export class Game {
     if (dist < 0.01) return true;
     this._v2.multiplyScalar(1 / dist);
     this._rc.set(from, this._v2);
+    this._rc.camera = this.camera;
     this._rc.far = dist;
     const hits = this._rc.intersectObjects(this.world.meshes, false);
     this._rc.far = 400;
@@ -1336,6 +1554,7 @@ export class Game {
 
   raycastWorld(origin, dir, maxDist) {
     this._rc.set(origin, dir);
+    this._rc.camera = this.camera;
     this._rc.far = maxDist;
     const hits = this._rc.intersectObjects(this.world.meshes, false);
     this._rc.far = 400;
@@ -1344,6 +1563,7 @@ export class Game {
 
   raycastShot(origin, dir, range) {
     this._rc.set(origin, dir);
+    this._rc.camera = this.camera;
     this._rc.far = range;
     const wHits = this._rc.intersectObjects(this.world.meshes, false);
     const worldHit = wHits.length ? wHits[0] : null;
@@ -1438,8 +1658,14 @@ export class Game {
   damageBot(bot, amount, fromPos, attackerTeam) {
     if (!bot || bot.dead) return false;
     if (attackerTeam !== undefined && attackerTeam === bot.team) return false; // friendly fire guard
+    const recentlyHitByPlayer = Math.abs(this.timePlayed - (bot.playerHitT ?? -99)) < 6;
     const died = bot.takeDamage(amount, fromPos);
     if (died) {
+      if (attackerTeam !== undefined && attackerTeam === 0 && bot.team === 1) {
+        this.assists++;
+        this.score += 25;
+        this.addFeed(`<b>ASSIST</b> +25 · ${escapeHtml(bot.name)} down`);
+      }
       if (MODES[this.settings.mode] && MODES[this.settings.mode].team) {
         if (attackerTeam === 0) this.teamKills[0]++;
         else if (attackerTeam === 1) this.teamKills[1]++;
@@ -1462,8 +1688,13 @@ export class Game {
     if (MODES[this.settings.mode] && MODES[this.settings.mode].team) this.teamKills[1]++;
     this.audio.death();
     this.showJohnWick('⚰️ Tell them... tell them all... whoever comes, I\'ll kill them.');
+    this._lastKiller = by || 'Thirst';
+    if (this.dom['death-info']) this.dom['death-info'].classList.add('show');
     const killer = this.bots.find((b) => !b.dead && b.team === 1 && b.name === by);
-    if (killer) this.botTaunt(killer, 'kill', true);
+    if (killer) {
+      killer.kills = (killer.kills || 0) + 1;
+      this.botTaunt(killer, 'kill', true);
+    }
     this.addFeed(`<b class="bad kf-you">${escapeHtml(by || 'Thirst')}</b>${weaponIconSvg('assault')}<span class="kf-victim">YOU</span>`, true);
     this.setAnnounce('YOU ARE DOWN', `Respawning in 3…`);
   }
@@ -1472,6 +1703,18 @@ export class Game {
     if (bot.team === 0) return; // never count friendly (shouldn't happen)
     this.kills++;
     this.killStreak++;
+    // multi-kill window (2.6s between kills)
+    if (this.timePlayed - this._lastKillAt < 2.6) this._multiCount = (this._multiCount || 0) + 1;
+    else this._multiCount = 1;
+    this._lastKillAt = this.timePlayed;
+    const multiLabel = this._multiCount >= 4 ? 'MULTI KILL' : this._multiCount === 3 ? 'TRIPLE KILL' : this._multiCount === 2 ? 'DOUBLE KILL' : '';
+    const bossName = bot.villain ? `${bot.villain.emoji} ${bot.villain.name}` : bot.name;
+    if (multiLabel) {
+      this.setAnnounce(multiLabel, `${bossName} eliminated`);
+      this.audio.announce();
+    } else if (!headshot && this._multiCount === 1 && this.kills > 0 && this.killStreak === 1) {
+      this.setAnnounce('TARGET DOWN', `${bossName} eliminated`);
+    }
     // John Wick combat banter
     if (headshot) {
       const lines = ['🎯 One bullet. One problem solved.', '🎯 Precision isn\'t luck. It\'s discipline.'];
@@ -2065,21 +2308,45 @@ export class Game {
     const grav = mode.gravity ?? GRAVITY;
     const jumpV = mode.jump ?? JUMP;
 
-    p.crouching = k.has('KeyC');
-    let f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
-    let s = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    const crouchHeld = k.has('KeyC') || this.input.touchCrouch;
+    const shiftHeld = k.has('ShiftLeft') || k.has('ShiftRight') || this.input.touchSprint;
+    const tmove = this.input.touch;
+    let f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) - (tmove.active ? tmove.y : 0);
+    let s = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + (tmove.active ? tmove.x : 0);
     const len = Math.hypot(f, s);
-    if (len > 0) { f /= len; s /= len; }
+    if (len > 1) { f /= len; s /= len; }
     const sinY = Math.sin(p.yaw);
     const cosY = Math.cos(p.yaw);
     const wx = -sinY * f + cosY * s;
     const wz = -cosY * f - sinY * s;
-    this.sprinting = !p.crouching && !this.input.ads && f > 0.1 && (k.has('ShiftLeft') || k.has('ShiftRight'));
-    const maxSpeed = (p.crouching ? 2.6 : this.sprinting ? 7.4 : 5.4) * (this.adsT > 0.5 ? 0.72 : 1);
-    const accel = p.onGround ? 14 : 3.5;
-    const kk = Math.min(1, accel * dt);
-    p.vel.x += (wx * maxSpeed - p.vel.x) * kk;
-    p.vel.z += (wz * maxSpeed - p.vel.z) * kk;
+    this.sprinting = !this.input.ads && f > 0.1 && shiftHeld && !p.slideT && !crouchHeld;
+    p.crouching = crouchHeld || p.slideT > 0;
+
+    // Slide: hold sprint and press crouch on the ground.
+    if (p.slideCd > 0) p.slideCd = Math.max(0, p.slideCd - dt);
+    if (crouchHeld && shiftHeld && p.onGround && p.slideT <= 0 && p.slideCd <= 0) {
+      p.slideT = 0.7;
+      p.slideCd = 1.2;
+      const dl = Math.hypot(wx, wz) || 1;
+      p.slideDirX = wx / dl;
+      p.slideDirZ = wz / dl;
+      this.audio.slide();
+    }
+    if (p.slideT > 0) {
+      p.slideT = Math.max(0, p.slideT - dt);
+      p.crouching = true;
+      this.sprinting = false;
+      const sp = 8.8 * (0.35 + 0.65 * (p.slideT / 0.7));
+      const kk2 = Math.min(1, (p.onGround ? 9 : 2) * dt);
+      p.vel.x += (p.slideDirX * sp - p.vel.x) * kk2;
+      p.vel.z += (p.slideDirZ * sp - p.vel.z) * kk2;
+    } else {
+      const maxSpeed = (p.crouching ? 2.6 : this.sprinting ? 7.4 : 5.4) * (this.adsT > 0.5 ? 0.72 : 1);
+      const accel = p.onGround ? 14 : 3.5;
+      const kk = Math.min(1, accel * dt);
+      p.vel.x += (wx * maxSpeed - p.vel.x) * kk;
+      p.vel.z += (wz * maxSpeed - p.vel.z) * kk;
+    }
 
     if (k.has('Space') && p.onGround) {
       p.vel.y = jumpV;
@@ -2103,8 +2370,8 @@ export class Game {
       this.stepT = 0.05;
     }
 
-    // eye height
-    const eyeT = p.crouching ? CROUCH_EYE : EYE;
+    // eye height (slide sits lower than a normal crouch)
+    const eyeT = p.slideT > 0 ? 0.88 : p.crouching ? CROUCH_EYE : EYE;
     p.eye += (eyeT - p.eye) * Math.min(1, 11 * dt);
   }
 
@@ -2187,9 +2454,10 @@ export class Game {
     this.adsT += (target - this.adsT) * Math.min(1, 14 * dt);
     if (Math.abs(this.adsT - target) < 0.002) this.adsT = target;
 
-    // fov: ADS zoom plus sprint FOV kick, smoothed
+    // fov: ADS zoom plus sprint FOV kick, smoothed (base FOV comes from settings)
+    const baseFov = Number(this.settings.fov) || BASE_FOV;
     const sprintKick = this.sprinting && !idle ? 5.5 * (1 - this.adsT) : 0;
-    const targetFov = (w ? BASE_FOV + (w.def.adsFov - BASE_FOV) * this.adsT : BASE_FOV) + sprintKick;
+    const targetFov = (w ? baseFov + (w.def.adsFov - baseFov) * this.adsT : baseFov) + sprintKick;
     const nextFov = idle ? targetFov : this.camera.fov + (targetFov - this.camera.fov) * Math.min(1, 11 * dt);
     if (Math.abs(this.camera.fov - nextFov) > 0.005) {
       this.camera.fov = nextFov;
@@ -2276,7 +2544,7 @@ export class Game {
     el.classList.add('show');
     if (this._tauntTimer) clearTimeout(this._tauntTimer);
     this._tauntTimer = setTimeout(() => { if (el) el.classList.remove('show'); }, 2600);
-    try { this.audio.uiHover(); } catch (e) { /* ignore */ }
+    try { this.audio.botCue(bot.archetypeId); } catch (e) { /* ignore */ }
   }
 
   /** Clutch moment banner with a Sigma line. */
@@ -2334,6 +2602,58 @@ export class Game {
     const p = this.player;
     const mode = MODES[this.settings.mode];
     const d = this.dom;
+    try { this.audio.setMusicIntensity(0.2 + Math.min(5, this.wantedLevel || 0) * 0.16); } catch (err) { /* ignore */ }
+
+    // Boss health bar: nearest living enemy villain
+    const bossEl = d['boss-bar'];
+    if (bossEl) {
+      let boss = null;
+      let bossD = Infinity;
+      for (const b of this.bots) {
+        if (b.dead || b.team !== 1) continue;
+        const dd = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z);
+        if (dd < bossD) { bossD = dd; boss = b; }
+      }
+      if (boss && bossD < 40) {
+        const key = `${boss.id}:${Math.ceil(boss.hp)}:${Math.round(boss.hp / boss.maxHp * 100)}`;
+        if (key !== this._bossKey) {
+          this._bossKey = key;
+          if (d['boss-name']) d['boss-name'].textContent = boss.name;
+          if (d['boss-title']) d['boss-title'].textContent = boss.villain ? boss.villain.title : 'Hostile';
+          if (d['boss-emoji']) d['boss-emoji'].textContent = boss.villain ? boss.villain.emoji : '💀';
+          if (d['boss-fill']) d['boss-fill'].style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)).toFixed(1)}%`;
+          bossEl.style.setProperty('--boss-color', boss.villain ? boss.villain.color : '#ff4d5e');
+        }
+        bossEl.classList.add('show');
+      } else if (this._bossKey !== '') {
+        this._bossKey = '';
+        bossEl.classList.remove('show');
+      }
+    }
+
+    // Death panel with killer, respawn countdown and match stats
+    const deathEl = d['death-info'];
+    if (deathEl) {
+      const dead = !p.alive && (this.state === 'playing' || this.state === 'paused');
+      deathEl.classList.toggle('show', dead);
+      if (dead) {
+        const secs = Math.max(0, Math.ceil(p.respawnTimer));
+        const key = `${this._lastKiller}:${secs}:${this.kills}:${this.deaths}:${this.score}`;
+        if (key !== this._deathKey) {
+          this._deathKey = key;
+          deathEl.innerHTML = `<span class="death-by">KILLED BY <b>${escapeHtml(this._lastKiller || 'UNKNOWN')}</b></span><span class="death-respawn">RESPAWN IN ${secs}</span><span class="death-stats">KILLS ${this.kills} · DEATHS ${this.deaths} · ASSISTS ${this.assists} · SCORE ${this.score}</span>`;
+        }
+      }
+    }
+
+    // Scoreboard refresh while Tab is held
+    if (this.scoreboardOpen) {
+      this._sbT -= dt;
+      if (this._sbT <= 0) {
+        this._sbT = 0.35;
+        this.renderScoreboard();
+      }
+    }
 
     // health + armor
     const hpPct = clamp(p.hp / p.maxHp, 0, 1);

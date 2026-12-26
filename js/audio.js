@@ -6,6 +6,95 @@ export class AudioFX {
     this.muted = false;
     this.noiseBuf = null;
     this.volume = 0.42;
+    this.sfxEnabled = true;
+    this.musicEnabled = true;
+    this._musicTimer = null;
+    this._musicStep = 0;
+    this._musicIntensity = 0.25;
+  }
+
+  setSfxEnabled(v) {
+    this.sfxEnabled = !!v;
+  }
+
+  setMusicEnabled(v) {
+    this.musicEnabled = !!v;
+    if (!this.musicEnabled) this.stopMusic();
+    else if (this.ctx) this.startMusic();
+  }
+
+  setMusicIntensity(v) {
+    this._musicIntensity = Math.max(0, Math.min(1, Number(v) || 0));
+  }
+
+  startMusic() {
+    if (!this.ctx || !this.musicEnabled || this._musicTimer) return;
+    this._musicStep = 0;
+    this._musicTimer = setInterval(() => this._musicTick(), 250);
+  }
+
+  stopMusic() {
+    if (this._musicTimer) {
+      clearInterval(this._musicTimer);
+      this._musicTimer = null;
+    }
+  }
+
+  _musicTick() {
+    if (!this.ctx || !this.musicEnabled || this.ctx.state !== 'running') return;
+    const step = this._musicStep++;
+    const k = this._musicIntensity;
+    const root = [55, 55, 65.4, 49][Math.floor(step / 16) % 4];
+    if (step % 4 === 0) {
+      this._tone('sawtooth', root, root * 0.82, 0.42, 0.07 + k * 0.06, 0, true);
+      this._tone('sine', root * 0.5, root * 0.44, 0.5, 0.06 + k * 0.04, 0.02, true);
+    }
+    if (step % 2 === 1) {
+      this._noise(0.035, 0.012 + k * 0.02, 'highpass', 6500, 4200, 0, 1, true);
+    }
+    if (k > 0.45 && step % 8 === 2) {
+      this._noise(0.09, 0.035 + k * 0.03, 'bandpass', 1800, 700, 0, 0.8, true);
+    }
+    if (step % 8 === 0) {
+      const notes = [220, 261.6, 293.7, 329.6];
+      const n = notes[(Math.floor(step / 8) + Math.floor(k * 4)) % notes.length];
+      this._tone('triangle', n, n * 1.01, 0.32, 0.014 + k * 0.02, 0, true);
+    }
+  }
+
+  /** Short synthesized voice cue per villain archetype. */
+  botCue(id = 'anarchist') {
+    if (!this.ctx) return;
+    switch (id) {
+      case 'titan':
+        this._tone('sawtooth', 72, 48, 0.34, 0.13, 0);
+        this._noise(0.22, 0.08, 'lowpass', 340, 90, 0, 0.8);
+        break;
+      case 'shadow':
+        this._tone('sine', 160, 92, 0.36, 0.11, 0);
+        this._tone('sine', 80, 52, 0.42, 0.09, 0.05);
+        break;
+      case 'heisenberg':
+        this._tone('square', 320, 240, 0.09, 0.05, 0);
+        this._tone('square', 260, 190, 0.1, 0.05, 0.11);
+        break;
+      case 'terminator':
+        this._tone('square', 120, 118, 0.16, 0.07, 0);
+        this._tone('square', 118, 110, 0.2, 0.07, 0.16);
+        break;
+      case 'assassin':
+        this._tone('triangle', 520, 380, 0.12, 0.06, 0);
+        this._tone('triangle', 720, 520, 0.14, 0.05, 0.09);
+        break;
+      default:
+        this._tone('sawtooth', 420, 180, 0.14, 0.08, 0);
+        this._tone('square', 640, 300, 0.1, 0.05, 0.06);
+        this._noise(0.16, 0.06, 'bandpass', 1600, 500, 0, 0.8);
+    }
+  }
+
+  slide() {
+    this._noise(0.22, 0.1, 'bandpass', 900, 240, 0, 0.7);
   }
 
   init() {
@@ -46,8 +135,8 @@ export class AudioFX {
     if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
   }
 
-  _noise(dur, vol, type, f0, f1, delay = 0, q = 1) {
-    if (!this.ctx || this.muted || !this.noiseBuf) return;
+  _noise(dur, vol, type, f0, f1, delay = 0, q = 1, force = false) {
+    if (!this.ctx || this.muted || (!this.sfxEnabled && !force) || !this.noiseBuf) return;
     const t = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
@@ -67,8 +156,8 @@ export class AudioFX {
     src.stop(t + dur + 0.03);
   }
 
-  _tone(type, f0, f1, dur, vol, delay = 0) {
-    if (!this.ctx || this.muted) return;
+  _tone(type, f0, f1, dur, vol, delay = 0, force = false) {
+    if (!this.ctx || this.muted || (!this.sfxEnabled && !force)) return;
     const t = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     osc.type = type;

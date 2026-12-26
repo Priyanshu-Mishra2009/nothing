@@ -433,9 +433,9 @@ const bhuProps = [
 
 const bhuMap = {
   id: 'bhu',
-  name: '🏛️ Varanasi — BHU Campus',
-  tag: 'Heritage Lanes',
-  desc: 'A sunlit university campus: grand arched gates, red-brick academic blocks, tree-lined avenues and a towering temple spire landmark.',
+  name: '🏛️ Varanasi — BHU Vishwanath Temple Grounds',
+  tag: 'Temple Grounds',
+  desc: 'A fictionalized temple-grounds arena: multi-tier sandstone and marble corridors, a tall shikhara spire, pillared walkways, courtyards and elevated sniper ledges.',
   theme: 'desert',
   sky: 0xd9a87a,
   fog: [0xc9a87a, 24, 130],
@@ -517,9 +517,9 @@ const ghatsProps = [
 
 const ghatsMap = {
   id: 'ghats',
-  name: '🪔 Varanasi — Ganga Ghats',
+  name: '🪔 Varanasi — Dashashwamedh Ghat',
   tag: 'Riverfront Tiers',
-  desc: 'Tiered stone ghats descending to the Ganga: moored boats, ancient havelis, chhatris and narrow gully choke points.',
+  desc: 'A fictionalized riverfront arena: tiered stone ghats, animated Ganga water, moored boats, sandstone havelis, chhatris and narrow gully choke points.',
   theme: 'desert',
   sky: 0xd9a87a,
   fog: [0xc9a87a, 20, 120],
@@ -1168,6 +1168,59 @@ export function buildWorld(def, scene, renderer = null) {
     group.add(m);
   }
 
+  // ---------------- animated river water (Dashashwamedh Ghat) ----------------
+  let waterMat = null;
+  if (def.id === 'ghats') {
+    waterMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uDeep: { value: new THREE.Color(0x123c4a) },
+        uShallow: { value: new THREE.Color(0xd9a05a) },
+        uGold: { value: new THREE.Color(0xffd27a) },
+      },
+      vertexShader: [
+        'uniform float uTime;',
+        'varying vec2 vUv;',
+        'varying float vWave;',
+        'void main() {',
+        '  vUv = uv;',
+        '  vec3 p = position;',
+        '  float w = sin(p.x * 0.55 + uTime * 1.3) * 0.055 + sin(p.y * 0.8 - uTime * 0.9) * 0.04;',
+        '  p.z += w;',
+        '  vWave = w;',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform float uTime;',
+        'uniform vec3 uDeep;',
+        'uniform vec3 uShallow;',
+        'uniform vec3 uGold;',
+        'varying vec2 vUv;',
+        'varying float vWave;',
+        'void main() {',
+        '  vec2 uv = vUv;',
+        '  float ripple = sin(uv.x * 44.0 + uTime * 2.2) * 0.5 + 0.5;',
+        '  float shimmer = sin((uv.x + uv.y) * 26.0 - uTime * 1.7) * 0.5 + 0.5;',
+        '  vec3 col = mix(uDeep, uShallow, 0.25 + 0.35 * ripple * uv.y);',
+        '  col += uGold * shimmer * 0.22 * (1.0 - uv.y);',
+        '  col += vec3(0.5, 0.75, 0.8) * (vWave * 2.4);',
+        '  gl_FragColor = vec4(col, 0.88);',
+        '}',
+      ].join('\n'),
+    });
+    ownedMats.push(waterMat);
+    const waterGeo = new THREE.PlaneGeometry(60, 20, 48, 16);
+    const water = new THREE.Mesh(waterGeo, waterMat);
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(0, 0.045, 20);
+    water.renderOrder = 1;
+    water.onBeforeRender = () => { waterMat.uniforms.uTime.value = performance.now() * 0.001; };
+    group.add(water);
+  }
+
   // ---------------- graffiti decals on perimeter walls ----------------
   const gTex = getGraffitiTextures();
   const gSpots = [
@@ -1220,6 +1273,7 @@ export function buildWorld(def, scene, renderer = null) {
     meshes,
     nav,
     puddleMats,
+    waterMat,
     setPuddleIntensity(k) {
       const v = Math.max(0, Math.min(1, k));
       for (const m of puddleMats) {

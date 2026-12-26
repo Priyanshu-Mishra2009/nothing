@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODES, MODE_IDS } from './game.js';
 import { MAP_DEFS, MAP_IDS } from './maps.js';
-import { WEAPONS, SKINS, getSkin } from './weapons.js';
+import { WEAPONS, SKINS, getSkin, buildViewModel } from './weapons.js';
 import { DIFFICULTIES, VILLAINS, VILLAIN_IDS, TAGLINES, Bot } from './ai.js';
 import { SWAS_MODES } from './swas.js';
 
@@ -11,6 +11,8 @@ const SETTINGS_KEY = 'vortexops.settings.v1';
 const CHEATS_KEY = 'vortexops.cheats.v1';
 const DIFF_IDS = ['rookie', 'veteran', 'nightmare'];
 const PRIMARY_IDS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].slot === 'primary');
+const SECONDARY_IDS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].slot === 'secondary');
+const CATEGORY_LABELS = { assault: 'Assault Rifle', shotgun: 'Shotgun', sniper: 'Sniper', marksman: 'Sniper', pistol: 'Pistol', smg: 'SMG', lmg: 'Heavy', launcher: 'Launcher', golden: 'Special' };
 const SERVER_NAMES = { eu: 'EU-WEST #1', us: 'US-EAST #1', asia: 'ASIA-SG #1' };
 
 // simulated world ranking (merged with local scores on the Global tab)
@@ -40,7 +42,7 @@ function loadProfile() {
       skins: Array.isArray(p.skins) ? p.skins.filter((id) => SKINS.some((s) => s.id === id)) : ['standard'],
       skin: SKINS.some((s) => s.id === p.skin) && (p.skins || []).includes(p.skin) ? p.skin : 'standard',
       primary: PRIMARY_IDS.includes(p.primary) ? p.primary : 'ar',
-      secondary: 'pistol',
+      secondary: SECONDARY_IDS.includes(p.secondary) ? p.secondary : 'pistol',
       name: 'PLAYER',
       motto: TAGLINES.includes(p.motto) ? p.motto : null,
       villain: VILLAINS[p.villain] ? p.villain : 'anarchist',
@@ -55,17 +57,24 @@ function saveProfile(profile) {
 }
 
 function loadSettings() {
-  const def = { swas: 'auto', sens: 1, volume: 0.42, server: 'eu', muted: false };
+  const def = { swas: 'auto', sens: 1, volume: 0.42, server: 'eu', muted: false, fov: 78, chColor: '#f4fff0', chSize: 9, chGap: 8, music: true, sfx: true };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return def;
     const s = JSON.parse(raw);
+    const chColors = ['#f4fff0', '#b6ff3c', '#35d6ff', '#ff4d5e', '#ffd257'];
     return {
       swas: SWAS_MODES.includes(s.swas) ? s.swas : 'auto',
       sens: Number.isFinite(s.sens) ? Math.max(0.4, Math.min(2.2, s.sens)) : 1,
       volume: Number.isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.42,
       server: SERVER_NAMES[s.server] ? s.server : 'eu',
       muted: !!s.muted,
+      fov: Number.isFinite(s.fov) ? Math.max(60, Math.min(100, s.fov)) : 78,
+      chColor: chColors.includes(s.chColor) ? s.chColor : '#f4fff0',
+      chSize: Number.isFinite(s.chSize) ? Math.max(4, Math.min(16, s.chSize)) : 9,
+      chGap: Number.isFinite(s.chGap) ? Math.max(2, Math.min(20, s.chGap)) : 8,
+      music: s.music !== false,
+      sfx: s.sfx !== false,
     };
   } catch (err) {
     return def;
@@ -148,10 +157,12 @@ export function initPortal(game, audio) {
     map: 'complex',
     difficulty: 'veteran',
     primary: profile.primary || 'ar',
+    secondary: profile.secondary || 'pistol',
     playerCount: 8,
     villain: VILLAINS[profile.villain] ? profile.villain : 'anarchist',
   };
   let holoApi = null;
+  let weaponPreviewApi = null;
 
   const yearEl = $('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
@@ -524,7 +535,7 @@ export function initPortal(game, audio) {
   function modeHint() {
     if (sel.mode === 'sniper') return 'Mode loadout: Longbow Rail-Sniper only.';
     if (sel.mode === 'gunrace') return 'Mode loadout: starts with the MK-II Heavy Pistol. Kills upgrade it.';
-    return `Loadout: ${WEAPONS[sel.primary].name} + MK-II Heavy Pistol + rare Golden Gun spawn.`;
+    return `Loadout: ${WEAPONS[sel.primary].name} + ${WEAPONS[sel.secondary] ? WEAPONS[sel.secondary].name : 'MK-II Heavy Pistol'} + rare Golden Gun spawn.`;
   }
 
   function renderStart() {
@@ -562,7 +573,7 @@ export function initPortal(game, audio) {
     game.settings.map = sel.map;
     game.settings.difficulty = sel.difficulty;
     game.settings.primary = sel.primary;
-    game.settings.secondary = 'pistol';
+    game.settings.secondary = sel.secondary;
     game.settings.skin = profile.skin;
     game.settings.name = profile.name;
     game.settings.sensitivity = settings.sens;
@@ -571,8 +582,17 @@ export function initPortal(game, audio) {
     game.settings.featuredVillain = sel.villain;
     game.settings.allGuns = !!cheats.allGuns;
     game.settings.godMode = !!cheats.godMode;
+    game.settings.fov = settings.fov;
+    game.settings.crosshairColor = settings.chColor;
+    game.settings.crosshairSize = settings.chSize;
+    game.settings.crosshairGap = settings.chGap;
+    game.settings.music = settings.music;
+    game.settings.sfx = settings.sfx;
     game.godMode = !!cheats.godMode;
     game.audio.setVolume(settings.volume);
+    game.audio.setMusicEnabled(!!settings.music);
+    game.audio.setSfxEnabled(!!settings.sfx);
+    if (game.applyCrosshairStyle) game.applyCrosshairStyle();
   }
 
   function bindStart() {
@@ -688,10 +708,13 @@ export function initPortal(game, audio) {
     }
     const sEl = $('loadout-secondary');
     if (sEl) {
-      sEl.innerHTML = `<button type="button" class="pill active" disabled>${WEAPONS.pistol.name}</button>`;
+      sEl.innerHTML = SECONDARY_IDS.map((id) =>
+        `<button type="button" class="pill${sel.secondary === id ? ' active' : ''}" data-secondary="${id}">${esc(WEAPONS[id].name)}</button>`
+      ).join('');
     }
     renderWeaponList();
     renderQuickLoadout();
+    if (weaponPreviewApi) weaponPreviewApi.rebuild();
   }
 
   function renderWeaponList() {
@@ -700,8 +723,8 @@ export function initPortal(game, audio) {
     const wEmoji = (w) => ({ assault: '🔫', shotgun: '🔥', sniper: '🎯', pistol: '🔫', golden: '✨', smg: '⚡', lmg: '💀', marksman: '🎯', launcher: '🚀' })[w.kind] || '🔫';
     list.innerHTML = Object.keys(WEAPONS).map((id) => {
       const w = WEAPONS[id];
-      const selected = sel.primary === id;
-      const tag = id === 'golden' ? 'RARE SPAWN' : id === 'pistol' ? 'SECONDARY' : 'PRIMARY';
+      const selected = sel.primary === id || sel.secondary === id;
+      const tag = id === 'golden' ? 'RARE SPAWN' : w.slot === 'secondary' ? 'SECONDARY' : CATEGORY_LABELS[w.kind] || 'PRIMARY';
       const stats = id === 'shotgun'
         ? `<span><b>${w.damage}×${w.pellets}</b> DMG</span><span><b>${w.rpm}</b> RPM</span><span><b>${w.mag}</b> MAG</span>`
         : `<span><b>${w.damage}</b> DMG</span><span><b>${w.rpm}</b> RPM</span><span><b>${w.mag}</b> MAG</span><span><b>${w.headMult}×</b> HEAD</span>`;
@@ -734,15 +757,35 @@ export function initPortal(game, audio) {
         applySettings();
       });
     }
+    const sEl = $('loadout-secondary');
+    if (sEl) {
+      sEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-secondary]');
+        if (!b) return;
+        sel.secondary = b.dataset.secondary;
+        profile.secondary = sel.secondary;
+        saveProfile(profile);
+        audio.uiClick();
+        renderLoadout();
+        renderStart();
+        applySettings();
+      });
+    }
     const list = $('weapon-list');
     if (list) {
       list.addEventListener('click', (e) => {
         const row = e.target.closest('[data-weapon]');
         if (!row) return;
         const id = row.dataset.weapon;
-        if (!PRIMARY_IDS.includes(id)) return;
-        sel.primary = id;
-        profile.primary = id;
+        if (id === 'golden') return;
+        if (SECONDARY_IDS.includes(id)) {
+          sel.secondary = id;
+          profile.secondary = id;
+        } else {
+          if (!PRIMARY_IDS.includes(id)) return;
+          sel.primary = id;
+          profile.primary = id;
+        }
         saveProfile(profile);
         audio.uiClick();
         renderLoadout();
@@ -812,7 +855,102 @@ export function initPortal(game, audio) {
       renderSkins();
       updateRating();
       applySettings();
+      if (weaponPreviewApi) weaponPreviewApi.rebuild();
     });
+  }
+
+  function initWeaponPreview() {
+    const canvas = $('weapon-preview');
+    if (!canvas) return;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+    } catch (err) {
+      const wrap = $('weapon-preview-wrap');
+      if (wrap) wrap.classList.add('wp-fallback');
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, 2.4, 0.05, 20);
+    camera.position.set(0, 0.16, 1.45);
+    camera.lookAt(0, -0.02, 0);
+    scene.add(new THREE.HemisphereLight(0xdff2ff, 0x181a1f, 1.25));
+    const key = new THREE.DirectionalLight(0xffe2a8, 2.4);
+    key.position.set(1.6, 2.4, 2.2);
+    scene.add(key);
+    const rim = new THREE.PointLight(0x35d6ff, 8, 8, 2);
+    rim.position.set(-1.6, 0.8, -1.2);
+    scene.add(rim);
+
+    const holder = new THREE.Group();
+    scene.add(holder);
+    let vm = null;
+    let drag = false;
+    let autoSpin = true;
+    let lastX = 0;
+    let lastT = performance.now();
+    let lastW = 0, lastH = 0;
+
+    function resize() {
+      const w = Math.max(140, canvas.clientWidth || 640);
+      const h = Math.max(120, canvas.clientHeight || 170);
+      if (w === lastW && h === lastH) return;
+      lastW = w; lastH = h;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    function rebuild() {
+      if (vm) {
+        holder.remove(vm.group);
+        vm.dispose();
+        vm = null;
+      }
+      const focusId = sel.primary || 'ar';
+      vm = buildViewModel(focusId, profile.skin);
+      holder.add(vm.group);
+      holder.position.set(0, -0.03, 0);
+      holder.rotation.set(0.12, 0.5, 0);
+      const w = WEAPONS[focusId] || WEAPONS.ar;
+      const nm = $('wp-name');
+      const sk = $('wp-skin');
+      if (nm) nm.textContent = `${w.name} · ${CATEGORY_LABELS[w.kind] || 'Weapon'}`;
+      if (sk) sk.textContent = `${getSkin(profile.skin).name} · ${w.damage} DMG · ${w.rpm} RPM · ${w.mag} MAG`;
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      drag = true; autoSpin = false; lastX = e.clientX;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      holder.rotation.y += (e.clientX - lastX) * 0.011;
+      lastX = e.clientX;
+    });
+    const endDrag = () => { drag = false; setTimeout(() => { autoSpin = true; }, 1300); };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    window.addEventListener('resize', resize);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(canvas);
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
+      lastT = now;
+      if (currentTab === 'weapons' && !document.hidden && vm) {
+        resize();
+        if (autoSpin && !drag) holder.rotation.y += dt * 0.42;
+        holder.position.y = -0.03 + Math.sin(now / 900) * 0.018;
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(frame);
+    }
+    weaponPreviewApi = { rebuild, resize };
+    rebuild();
+    resize();
+    requestAnimationFrame(frame);
   }
 
   // ---------------- leaderboard ----------------
@@ -1025,6 +1163,88 @@ export function initPortal(game, audio) {
       });
     }
 
+    // crosshair customization
+    const chColors = $('ch-colors');
+    const syncChColors = () => {
+      if (!chColors) return;
+      chColors.querySelectorAll('[data-chcolor]').forEach((b) => b.classList.toggle('active', b.dataset.chcolor === settings.chColor));
+    };
+    if (chColors) {
+      chColors.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-chcolor]');
+        if (!b) return;
+        settings.chColor = b.dataset.chcolor;
+        saveSettings(settings);
+        syncChColors();
+        applySettings();
+        audio.uiClick();
+      });
+      syncChColors();
+    }
+    const bindRange = (id, valId, key, unit, cb) => {
+      const el = $(id);
+      const val = $(valId);
+      if (!el) return;
+      el.value = String(settings[key]);
+      if (val) val.textContent = `${settings[key]}${unit}`;
+      el.addEventListener('input', () => {
+        settings[key] = Number(el.value);
+        if (val) val.textContent = `${settings[key]}${unit}`;
+        saveSettings(settings);
+        if (cb) cb();
+        applySettings();
+      });
+    };
+    bindRange('ch-size', 'ch-size-val', 'chSize', ' px');
+    bindRange('ch-gap', 'ch-gap-val', 'chGap', ' px');
+    bindRange('fov-range', 'fov-val', 'fov', '°');
+
+    const btnTps = $('btn-tps');
+    const syncTps = () => {
+      if (!btnTps) return;
+      btnTps.textContent = `THIRD PERSON: ${game.thirdPerson ? 'ON' : 'OFF'}`;
+      btnTps.classList.toggle('on', !!game.thirdPerson);
+    };
+    if (btnTps) {
+      btnTps.addEventListener('click', () => {
+        game.thirdPerson = !game.thirdPerson;
+        syncTps();
+        audio.uiClick();
+      });
+      syncTps();
+    }
+    const btnMusic = $('btn-music');
+    const btnSfx = $('btn-sfx');
+    const syncAudioToggles = () => {
+      if (btnMusic) {
+        btnMusic.textContent = `🎵 MUSIC: ${settings.music ? 'ON' : 'OFF'}`;
+        btnMusic.classList.toggle('on', !!settings.music);
+      }
+      if (btnSfx) {
+        btnSfx.textContent = `🔫 SFX: ${settings.sfx ? 'ON' : 'OFF'}`;
+        btnSfx.classList.toggle('on', !!settings.sfx);
+      }
+    };
+    if (btnMusic) {
+      btnMusic.addEventListener('click', () => {
+        settings.music = !settings.music;
+        saveSettings(settings);
+        applySettings();
+        syncAudioToggles();
+        audio.uiClick();
+      });
+    }
+    if (btnSfx) {
+      btnSfx.addEventListener('click', () => {
+        settings.sfx = !settings.sfx;
+        saveSettings(settings);
+        applySettings();
+        syncAudioToggles();
+        audio.uiClick();
+      });
+    }
+    syncAudioToggles();
+
     const btnMute = $('btn-mute');
     const btnSound = $('btn-sound');
     const btnFs = $('btn-fs');
@@ -1203,6 +1423,7 @@ export function initPortal(game, audio) {
         <div class="stat good"><b>${result.score}</b><span>Score</span></div>
         <div class="stat"><b>${result.kills}</b><span>Kills</span></div>
         <div class="stat"><b>${result.deaths}</b><span>Deaths</span></div>
+        <div class="stat"><b>${result.assists || 0}</b><span>Assists</span></div>
         <div class="stat gold"><b>${result.headshots}</b><span>Headshots</span></div>
         <div class="stat"><b>${result.accuracy}%</b><span>Accuracy</span></div>
         <div class="stat"><b>${mm}:${String(ss).padStart(2, '0')}</b><span>Time</span></div>`;
@@ -1254,6 +1475,8 @@ export function initPortal(game, audio) {
   }
 
   audio.setMuted(!!settings.muted);
+  audio.setMusicEnabled(!!settings.music);
+  audio.setSfxEnabled(!!settings.sfx);
   bindTabs();
   bindStart();
   bindModeCards();
@@ -1274,6 +1497,7 @@ export function initPortal(game, audio) {
   bindUiSounds();
   setupTilt();
   initHoloPreview();
+  initWeaponPreview();
   renderVillains();
 
   renderServer();

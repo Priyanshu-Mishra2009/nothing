@@ -125,6 +125,10 @@
                 <div class="perf" id="perf"><span id="fps-text">60 FPS</span><span class="sep">/</span><span id="ping-text">18 MS</span></div>
                 <div class="score-line"><span id="score-text">0 / 20</span><span class="sep">•</span><span id="timer-text">5:00</span></div>
                 <div class="mode-line"><span class="arena-name" id="arena-label">Abandoned Complex</span></div>
+                <div class="boss-bar" id="boss-bar" aria-live="polite">
+                  <div class="boss-head"><span id="boss-emoji">🃏</span><span id="boss-name">THE ANARCHIST</span><span id="boss-title">Agent of Chaos</span></div>
+                  <div class="boss-track"><i id="boss-fill"></i></div>
+                </div>
                 <div class="announce" id="announce"></div>
               </div>
 
@@ -137,6 +141,16 @@
               </div>
 
               <div class="wasted" id="wasted" aria-hidden="true"><span>WASTED</span></div>
+              <div class="death-info" id="death-info" aria-live="polite"></div>
+              <div class="scoreboard" id="scoreboard" aria-label="Scoreboard">
+                <div class="sb-head"><h3>SCOREBOARD</h3><span>Hold TAB</span></div>
+                <div class="sb-wrap">
+                  <table class="sb-table">
+                    <thead><tr><th>#</th><th>Player</th><th>K</th><th>D</th><th>A</th><th>Score</th></tr></thead>
+                    <tbody id="score-body"></tbody>
+                  </table>
+                </div>
+              </div>
               <div class="cheat-ind" id="cheat-ind" aria-hidden="true"></div>
               <div class="jw-log" id="jw-log" aria-live="polite"></div>
 
@@ -178,6 +192,22 @@
               <div class="dmg-ring" id="dmg-ring"></div>
               <div class="hurt" id="hurt"></div>
               <div class="scope" id="scope"><i class="s-h"></i><i class="s-v"></i></div>
+            </div>
+
+            <div class="mobile-controls" id="mobile-controls" aria-hidden="true">
+              <div class="joy-base" id="joy-base"><span class="joy-knob" id="joy-knob"></span></div>
+              <div class="m-btn-grid">
+                <button type="button" class="m-btn m-fire" data-act="fire">🔥 FIRE</button>
+                <button type="button" class="m-btn" data-act="reload">⟳ RELOAD</button>
+                <button type="button" class="m-btn" data-act="jump">⤒ JUMP</button>
+                <button type="button" class="m-btn" data-act="crouch">⤓ CROUCH</button>
+                <button type="button" class="m-btn" data-act="switch">⇄ SWAP</button>
+                <button type="button" class="m-btn" data-act="sprint">» SPRINT</button>
+              </div>
+              <div class="m-top-row">
+                <button type="button" class="m-btn small" data-act="fullscreen">⛶</button>
+                <button type="button" class="m-btn small" data-act="pause">⏸</button>
+              </div>
             </div>
 
             <div class="deploy-splash" id="deploy-splash" aria-hidden="true">
@@ -243,7 +273,7 @@
                   <input type="text" id="cheat-input-pause" class="cheat-input" placeholder="Cheat code" autocomplete="off" spellcheck="false">
                   <button type="button" class="btn small" id="cheat-apply-pause">APPLY</button>
                 </div>
-                <p class="pause-controls">WASD move · Shift sprint · Left Click fire · Right Click ADS · 1–3 / wheel weapons · R reload · G grenade · H medkit · C crouch · Space jump · Tab pause</p>
+                <p class="pause-controls">WASD move · Shift sprint · C crouch (Shift+C slide) · Left Click fire · Right Click ADS · 1–3 / wheel weapons · R reload · G grenade · H medkit · Space jump · V camera · Tab scoreboard · Esc pause</p>
               </div>
 
               <div class="screen hidden" id="screen-end">
@@ -270,7 +300,14 @@
         <div class="panel-head">
           <p class="eyebrow">Armory</p>
           <h2>Loadout, weapons &amp; skins</h2>
-          <p class="panel-sub">Your primary and secondary are used in Free-For-All, Thirst and Zero Gravity. Sniper Only and Gun Race set the weapon for you.</p>
+          <p class="panel-sub">Your primary and secondary are used in Free-For-All, Thirst and Zero Gravity. Sniper Only and Gun Race set the weapon for you. Drag the preview to rotate the weapon.</p>
+        </div>
+        <div class="weapon-preview-wrap" id="weapon-preview-wrap">
+          <canvas id="weapon-preview" aria-label="Interactive 3D weapon preview"></canvas>
+          <div class="wp-meta">
+            <span id="wp-name">VK-7 Assault Rifle</span>
+            <span id="wp-skin">Standard Issue</span>
+          </div>
         </div>
         <div class="arsenal-layout">
           <div class="arsenal-col">
@@ -401,9 +438,36 @@
           </div>
 
           <div class="setting-block">
+            <h4>Crosshair</h4>
+            <div class="pill-row" id="ch-colors">
+              <button type="button" class="pill active" data-chcolor="#f4fff0">White</button>
+              <button type="button" class="pill" data-chcolor="#b6ff3c">Emerald</button>
+              <button type="button" class="pill" data-chcolor="#35d6ff">Cyan</button>
+              <button type="button" class="pill" data-chcolor="#ff4d5e">Crimson</button>
+              <button type="button" class="pill" data-chcolor="#ffd257">Gold</button>
+            </div>
+            <h4 style="margin-top:10px">Crosshair size <span class="setting-val" id="ch-size-val">9 px</span></h4>
+            <input type="range" id="ch-size" class="range" min="4" max="16" step="1" value="9">
+            <h4 style="margin-top:10px">Crosshair gap <span class="setting-val" id="ch-gap-val">8 px</span></h4>
+            <input type="range" id="ch-gap" class="range" min="2" max="20" step="1" value="8">
+          </div>
+
+          <div class="setting-block">
+            <h4>Camera</h4>
+            <h4 style="margin-top:8px">Field of view <span class="setting-val" id="fov-val">78°</span></h4>
+            <input type="range" id="fov-range" class="range" min="60" max="100" step="1" value="78">
+            <div class="setting-actions" style="margin-top:10px">
+              <button type="button" class="chip" id="btn-tps">THIRD PERSON: OFF</button>
+            </div>
+            <p class="hint">Press <kbd>V</kbd> in a match to switch camera.</p>
+          </div>
+
+          <div class="setting-block">
             <h4>Audio &amp; display</h4>
             <div class="setting-actions">
               <button type="button" class="chip on" id="btn-mute">AUDIO: ON</button>
+              <button type="button" class="chip on" id="btn-music">🎵 MUSIC: ON</button>
+              <button type="button" class="chip on" id="btn-sfx">🔫 SFX: ON</button>
               <button type="button" class="chip" id="btn-fs">FULLSCREEN</button>
             </div>
             <p class="hint">Press <kbd>M</kbd> in a match to toggle the radar. All sound is generated with Web Audio.</p>
@@ -422,9 +486,11 @@
             <div class="ctrl"><kbd>R</kbd><span>Reload</span></div>
             <div class="ctrl"><kbd>G</kbd><span>Throw frag grenade</span></div>
             <div class="ctrl"><kbd>H</kbd><span>Use medkit (+50 HP)</span></div>
-            <div class="ctrl"><kbd>C</kbd><span>Crouch (hold)</span></div>
+            <div class="ctrl"><kbd>C</kbd><span>Crouch (hold) · Shift+C slide</span></div>
             <div class="ctrl"><kbd>Space</kbd><span>Jump</span></div>
-            <div class="ctrl"><kbd>Esc</kbd><kbd>Tab</kbd><span>Pause / release mouse</span></div>
+            <div class="ctrl"><kbd>Tab</kbd><span>Scoreboard (hold)</span></div>
+            <div class="ctrl"><kbd>Esc</kbd><span>Pause / release mouse</span></div>
+            <div class="ctrl"><kbd>V</kbd><span>First / third person</span></div>
             <div class="ctrl"><kbd>M</kbd><span>Toggle radar</span></div>
           </div>
         </div>
