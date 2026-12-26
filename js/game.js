@@ -213,6 +213,7 @@ export class Game {
     this.smoke = [];
     this.sparks = [];
     this.ambientDust = null;
+    this.ambientFire = null;
 
     // match stats
     this.kills = 0;
@@ -809,6 +810,7 @@ export class Game {
       else this.scene.fog = new THREE.Fog(fog[0], fog[1], fog[2]);
     }
     this.createAmbientDust(def);
+    this.createAmbientFire(def);
     const l = def.light;
     this.hemi.color.setHex(l.hemi);
     this.hemi.groundColor.setHex(l.ground);
@@ -824,7 +826,7 @@ export class Game {
 
   createAmbientDust(def) {
     this.disposeAmbientDust();
-    if (!def || (def.id !== 'bhu' && def.id !== 'ghats')) return;
+    if (!def || (def.id !== 'bhu' && def.id !== 'ghats' && def.id !== 'burning')) return;
     const count = def.id === 'ghats' ? 260 : 180;
     const pos = new Float32Array(count * 3);
     const vel = new Float32Array(count * 3);
@@ -839,7 +841,7 @@ export class Game {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      color: def.id === 'ghats' ? 0xe0b06a : 0xd8b07a,
+      color: def.id === 'burning' ? 0xb8b0a8 : (def.id === 'ghats' ? 0xe0b06a : 0xd8b07a),
       size: def.id === 'ghats' ? 0.075 : 0.06,
       transparent: true,
       opacity: 0.38,
@@ -858,6 +860,99 @@ export class Game {
     d.points.geometry.dispose();
     d.mat.dispose();
     this.ambientDust = null;
+  }
+
+  createAmbientFire(def) {
+    this.disposeAmbientFire();
+    if (!def || def.id !== 'burning' || !Array.isArray(def.fires) || def.fires.length === 0) return;
+    const fires = def.fires;
+    const fireCount = fires.length * 60;
+    const smokeCount = fires.length * 40;
+    const firePos = new Float32Array(fireCount * 3);
+    const fireVel = new Float32Array(fireCount * 3);
+    const fireBase = new Int8Array(fireCount);
+    for (let i = 0; i < fireCount; i++) {
+      const fi = i % fires.length;
+      fireBase[i] = fi;
+      firePos[i * 3] = fires[fi].x + (Math.random() - 0.5) * 2.0;
+      firePos[i * 3 + 1] = 0.4 + Math.random() * 1.8;
+      firePos[i * 3 + 2] = fires[fi].z + (Math.random() - 0.5) * 2.0;
+      fireVel[i * 3] = (Math.random() - 0.5) * 0.25;
+      fireVel[i * 3 + 1] = 0.7 + Math.random() * 0.9;
+      fireVel[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
+    }
+    const smokePos = new Float32Array(smokeCount * 3);
+    const smokeVel = new Float32Array(smokeCount * 3);
+    const smokeBase = new Int8Array(smokeCount);
+    for (let i = 0; i < smokeCount; i++) {
+      const fi = i % fires.length;
+      smokeBase[i] = fi;
+      smokePos[i * 3] = fires[fi].x + (Math.random() - 0.5) * 2.4;
+      smokePos[i * 3 + 1] = 1.8 + Math.random() * 2.2;
+      smokePos[i * 3 + 2] = fires[fi].z + (Math.random() - 0.5) * 2.4;
+      smokeVel[i * 3] = (Math.random() - 0.5) * 0.18;
+      smokeVel[i * 3 + 1] = 0.35 + Math.random() * 0.5;
+      smokeVel[i * 3 + 2] = (Math.random() - 0.5) * 0.18;
+    }
+    const fireGeo = new THREE.BufferGeometry();
+    fireGeo.setAttribute('position', new THREE.BufferAttribute(firePos, 3));
+    const fireMat = new THREE.PointsMaterial({ color: 0xff7a2a, size: 0.16, transparent: true, opacity: 0.85, depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending });
+    const firePoints = new THREE.Points(fireGeo, fireMat);
+    this.scene.add(firePoints);
+    const smokeGeo = new THREE.BufferGeometry();
+    smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+    const smokeMat = new THREE.PointsMaterial({ color: 0x8a8078, size: 0.26, transparent: true, opacity: 0.32, depthWrite: false, sizeAttenuation: true });
+    const smokePoints = new THREE.Points(smokeGeo, smokeMat);
+    this.scene.add(smokePoints);
+    this.ambientFire = {
+      fires,
+      firePoints, firePos, fireVel, fireBase, fireCount, fireMat,
+      smokePoints, smokePos, smokeVel, smokeBase, smokeCount, smokeMat,
+    };
+  }
+
+  disposeAmbientFire() {
+    if (!this.ambientFire) return;
+    const f = this.ambientFire;
+    this.scene.remove(f.firePoints);
+    f.firePoints.geometry.dispose();
+    f.fireMat.dispose();
+    this.scene.remove(f.smokePoints);
+    f.smokePoints.geometry.dispose();
+    f.smokeMat.dispose();
+    this.ambientFire = null;
+  }
+
+  updateAmbientFire(dt) {
+    const f = this.ambientFire;
+    if (!f) return;
+    for (let i = 0; i < f.fireCount; i++) {
+      const ix = i * 3;
+      f.firePos[ix] += f.fireVel[ix] * dt;
+      f.firePos[ix + 1] += f.fireVel[ix + 1] * dt;
+      f.firePos[ix + 2] += f.fireVel[ix + 2] * dt;
+      if (f.firePos[ix + 1] > 4.2) {
+        const fi = f.fireBase[i];
+        f.firePos[ix] = f.fires[fi].x + (Math.random() - 0.5) * 2.0;
+        f.firePos[ix + 1] = 0.4 + Math.random() * 0.6;
+        f.firePos[ix + 2] = f.fires[fi].z + (Math.random() - 0.5) * 2.0;
+        f.fireVel[ix + 1] = 0.7 + Math.random() * 0.9;
+      }
+    }
+    f.firePoints.geometry.attributes.position.needsUpdate = true;
+    for (let i = 0; i < f.smokeCount; i++) {
+      const ix = i * 3;
+      f.smokePos[ix] += f.smokeVel[ix] * dt;
+      f.smokePos[ix + 1] += f.smokeVel[ix + 1] * dt;
+      f.smokePos[ix + 2] += f.smokeVel[ix + 2] * dt;
+      if (f.smokePos[ix + 1] > 8.5) {
+        const fi = f.smokeBase[i];
+        f.smokePos[ix] = f.fires[fi].x + (Math.random() - 0.5) * 2.4;
+        f.smokePos[ix + 1] = 1.8 + Math.random() * 0.6;
+        f.smokePos[ix + 2] = f.fires[fi].z + (Math.random() - 0.5) * 2.4;
+      }
+    }
+    f.smokePoints.geometry.attributes.position.needsUpdate = true;
   }
 
   updateAmbientDust(dt) {
@@ -2096,7 +2191,7 @@ export class Game {
 
   spawnSmoke(pos, fwd) {
     const budget = this.swasCfg ? this.swasCfg.particles : 1;
-    const varanasi = this.world?.def?.id === 'bhu' || this.world?.def?.id === 'ghats';
+    const varanasi = this.world?.def?.id === 'bhu' || this.world?.def?.id === 'ghats' || this.world?.def?.id === 'burning';
     const chance = varanasi ? 0.58 + budget * 0.42 : 0.35 + budget * 0.65;
     if (Math.random() > chance) return;
     const s = this.smoke.find((x) => x.life <= 0);
@@ -2366,6 +2461,7 @@ export class Game {
 
     this.updateViewModel(dt);
     this.updateAmbientDust(dt);
+    this.updateAmbientFire(dt);
     this.updateHud(dt);
   }
 

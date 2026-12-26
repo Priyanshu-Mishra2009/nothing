@@ -552,15 +552,116 @@ const ghatsMap = {
   golden: { x: 0, z: 14, y: 0 },
 };
 
+// =====================================================================
+// ARENA 6 — VARANASI: MANIKARNIKA BURNING GHAT
+// =====================================================================
+const burningBoxes = [
+  ...edgeWalls(6.5, 0x7a6a5a, 60.5),
+  // upper terrace havelis
+  B(-18, -20, 11, 7, 4.2, 0, 0xb09070),
+  B(18, -20, 11, 7, 4.2, 0, 0xb09070),
+  // chhatris (domed kiosks)
+  B(-9, -10, 2.6, 2.6, 3.0, 0, 0xa08060),
+  B(9, -10, 2.6, 2.6, 3.0, 0, 0xa08060),
+  B(-9, -10, 3.0, 0.6, 0.8, 3.0, 0xa08060),
+  B(9, -10, 0.6, 3.0, 0.8, 3.0, 0xa08060),
+  // stepped ghats descending toward river (+z)
+  ...stairs(0, -2, 's', 6, 0.32, 1.1, 14, 0x8a7a6a),
+  // lower riverfront wall
+  B(0, 22, 30, 0.8, 1.6, 0, 0x7a6a5a),
+  // moored boats (cover)
+  B(-13, 16, 4.2, 1.9, 1.2, 0, 0x6a4a2a),
+  B(13, 18, 4.2, 1.9, 1.2, 0, 0x6a4a2a),
+  B(-4, 24, 4.0, 1.8, 1.1, 0, 0x6a4a2a),
+  B(6, 24, 4.0, 1.8, 1.1, 0, 0x6a4a2a),
+  // narrow gully choke points
+  B(-5, 4, 0.6, 9, 2.6, 0, 0x8a7a6a),
+  B(5, 8, 0.6, 9, 2.6, 0, 0x8a7a6a),
+  // pavilions
+  B(-20, 4, 6, 6, 3.2, 0, 0xb09070),
+  B(20, 4, 6, 6, 3.2, 0, 0xb09070),
+  // cover crates
+  B(-14, -4, 1.8, 1.8, 1.4, 0, 0x7a6a5a),
+  B(14, -4, 1.8, 1.8, 1.4, 0, 0x7a6a5a),
+  B(-2, 14, 2.0, 2.0, 1.5, 0, 0x7a6a5a),
+  B(2, 14, 2.0, 2.0, 1.5, 0, 0x7a6a5a),
+  // pyre platforms along the riverfront
+  B(-16, 16, 3.6, 3.2, 0.7, 0, 0x5a3a2a),
+  B(-4, 20, 3.6, 3.2, 0.7, 0, 0x5a3a2a),
+  B(6, 16, 3.6, 3.2, 0.7, 0, 0x5a3a2a),
+  B(16, 20, 3.6, 3.2, 0.7, 0, 0x5a3a2a),
+  // firewood stacks
+  B(-16, 16, 1.2, 2.6, 0.9, 0.7, 0x4a2a1a),
+  B(-4, 20, 1.2, 2.6, 0.9, 0.7, 0x4a2a1a),
+  B(6, 16, 1.2, 2.6, 0.9, 0.7, 0x4a2a1a),
+  B(16, 20, 1.2, 2.6, 0.9, 0.7, 0x4a2a1a),
+];
+
+const burningProps = [
+  P(-24, -24, 'tree', 0.4),
+  P(24, -24, 'tree', 1.1),
+  P(-12, -22, 'lamp'),
+  P(12, -22, 'lamp'),
+  P(-20, 12, 'barrel'),
+  P(20, 12, 'barrel'),
+  P(0, -14, 'loot'),
+  P(-6, 18, 'bush'),
+  P(6, 18, 'bush'),
+  P(16, -16, 'container', 0),
+  P(-8, 14, 'crate'),
+  P(8, 18, 'crate'),
+];
+
+const burningMap = {
+  id: 'burning',
+  name: '🔥 Varanasi — Manikarnika Burning Ghat',
+  tag: 'Burning Ghats',
+  desc: 'A fictionalized burning-ghat arena: tiered stone ghats, sacred pyres, animated Ganga water, sandstone havelis and narrow gully choke points.',
+  theme: 'desert',
+  sky: 0xd9a87a,
+  fog: [0xc9a87a, 20, 120],
+  fogDensity: 0.012,
+  ground: 0x8a7a6a,
+  light: { hemi: 0xffe6c2, hemiGround: 0x4a3a24, hemiI: 1.05, sun: 0xffd27a, sunI: 2.2 },
+  sunPos: [24, 42, 20],
+  accent: '#c97a5a',
+  boxes: burningBoxes,
+  props: burningProps,
+  fires: [
+    { x: -16, z: 16 }, { x: -4, z: 20 }, { x: 6, z: 16 }, { x: 16, z: 20 },
+  ],
+  puddles: [
+    { x: 0, z: 18, rx: 8.0, rz: 4.0 },
+    { x: -8, z: 10, rx: 2.0, rz: 1.4 },
+    { x: 8, z: 12, rx: 2.0, rz: 1.4 },
+  ],
+  pickups: [
+    { x: -18, z: -20, type: 'health' },
+    { x: 18, z: -20, type: 'health' },
+    { x: -9, z: -10, type: 'armor' },
+    { x: 9, z: -10, type: 'armor' },
+    { x: -13, z: 16, type: 'ammo' },
+    { x: 13, z: 18, type: 'ammo' },
+    { x: 0, z: 8, type: 'ammo' },
+    { x: 0, z: 24, type: 'health' },
+  ],
+  spawns: [
+    { x: -26, z: -26 }, { x: 26, z: -26 }, { x: -26, z: 26 }, { x: 26, z: 26 },
+    { x: -12, z: 0 }, { x: 12, z: 0 }, { x: 0, z: -18 }, { x: 0, z: 18 },
+  ],
+  golden: { x: 0, z: 14, y: 0 },
+};
+
 export const MAP_DEFS = {
   complex: complexMap,
   neon: neonMap,
   desert: desertMap,
   bhu: bhuMap,
   ghats: ghatsMap,
+  burning: burningMap,
 };
 
-export const MAP_IDS = ['complex', 'neon', 'desert', 'bhu', 'ghats'];
+export const MAP_IDS = ['complex', 'neon', 'desert', 'bhu', 'ghats', 'burning'];
 
 // =====================================================================
 // World builder: meshes + collision boxes + navigation grid
@@ -794,6 +895,7 @@ export function buildWorld(def, scene, renderer = null) {
   const colliders = [];
   const meshes = [];
   const ownedMats = [];
+  const ownedTextures = [];
   const puddleMats = [];
   const mapMats = new Map();
   const theme = def.theme || 'complex';
@@ -1170,7 +1272,7 @@ export function buildWorld(def, scene, renderer = null) {
 
   // ---------------- animated river water (Dashashwamedh Ghat) ----------------
   let waterMat = null;
-  if (def.id === 'ghats') {
+  if (def.id === 'ghats' || def.id === 'burning') {
     waterMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -1242,6 +1344,62 @@ export function buildWorld(def, scene, renderer = null) {
     group.add(m);
   });
 
+  // ---------------- Varanasi history panels on perimeter walls ----------------
+  if (def.id === 'bhu' || def.id === 'ghats' || def.id === 'burning') {
+    const historyLines = [
+      ['VARANASI', 'One of the world\'s oldest living cities, on the Ganga.'],
+      ['MANIKARNIKA', 'Sacred burning ghat where funeral pyres never go dark.'],
+      ['DASHASHWAMEDH', 'Famous ghat for the nightly Ganga Aarti ceremony.'],
+      ['BHU', 'Banaras Hindu University, founded in 1916.'],
+    ];
+    const hGeo = new THREE.PlaneGeometry(6.2, 2.6);
+    const hSpots = [
+      { x: -16, z: -29.46, ry: 0 },
+      { x: 16, z: -29.46, ry: 0 },
+      { x: -29.46, z: -8, ry: Math.PI / 2 },
+      { x: 29.46, z: 8, ry: -Math.PI / 2 },
+    ];
+    hSpots.forEach((s, i) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#c9a87a';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = '#6b3f2a';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, 492, 236);
+      ctx.fillStyle = '#3a2416';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 46px serif';
+      ctx.fillText(historyLines[i][0], 256, 108);
+      ctx.font = '22px serif';
+      const words = historyLines[i][1].split(' ');
+      let line = '';
+      let y = 156;
+      for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width > 450 && line) {
+          ctx.fillText(line, 256, y);
+          line = w;
+          y += 28;
+        } else {
+          line = test;
+        }
+      }
+      if (line) ctx.fillText(line, 256, y);
+      const tex = new THREE.CanvasTexture(canvas);
+      ownedTextures.push(tex);
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: false });
+      ownedMats.push(mat);
+      const m = new THREE.Mesh(hGeo, mat);
+      m.position.set(s.x, 2.3, s.z);
+      m.rotation.y = s.ry;
+      m.renderOrder = 2;
+      group.add(m);
+    });
+  }
+
   // ---------------- volumetric-style sun shafts ----------------
   const shaftTex = getShaftTexture();
   const shaftMat = new THREE.MeshBasicMaterial({
@@ -1288,6 +1446,7 @@ export function buildWorld(def, scene, renderer = null) {
         if (o.isMesh && o.geometry) o.geometry.dispose();
       });
       ownedMats.forEach((m) => m.dispose());
+      ownedTextures.forEach((t) => t.dispose());
       if (envRT) {
         envRT.dispose();
         if (scene.environment === envRT.texture) scene.environment = null;
