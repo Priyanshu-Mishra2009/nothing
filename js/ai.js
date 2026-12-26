@@ -16,6 +16,84 @@ export const DIFFICULTIES = {
   },
 };
 
+// The 20 Sigma Codes — shared by the lobby rotator, deploy splash, taunts,
+// killstreak banners, clutch callouts and the post-match screen.
+export const TAGLINES = [
+  "I don't chase. I attract.",
+  "Born to stand alone, built to dominate.",
+  "Fear the player who has nothing to lose.",
+  "Silent moves. Loud victories.",
+  "Legends don't need introductions.",
+  "I play by my own rules.",
+  "No luck. Just skill.",
+  "You see a game. I see a battlefield.",
+  "I don't compete. I eliminate competition.",
+  "Respect is earned, not requested.",
+  "My silence is your warning.",
+  "One life. Infinite possibilities.",
+  "I came. I saw. I conquered.",
+  "Never underestimate a quiet player.",
+  "The harder the battle, the sweeter the victory.",
+  "I fear no enemy, and I trust no lobby.",
+  "Your best is my warm-up.",
+  "I don't need a team to become a legend.",
+  "Play smart. Strike hard. Leave no regrets.",
+  "Game over? Not for me. I'm just getting started.",
+];
+
+// 6 Cinema-Villain bot archetypes. `taunts` are 0-based indexes into TAGLINES.
+export const VILLAINS = {
+  anarchist: {
+    id: 'anarchist', name: 'THE ANARCHIST', short: 'ANARCHIST', emoji: '🃏', title: 'Agent of Chaos',
+    color: '#b06bff', ui: 0xb06bff,
+    desc: 'Purple and crimson tactical coat. Erratic strafing, jump-dodges and relentless grenade pressure.',
+    taunts: [2, 5, 19],
+    hpMult: 0.95, speedMult: 1.08, damageMult: 0.95, fireRateMult: 1.05, accuracyMult: 0.88,
+    traits: { strafeFast: true, jumpDodge: true, grenades: true, spread: 1.28, burst: 0, coverThreshold: 0.28, push: 0.55 },
+  },
+  titan: {
+    id: 'titan', name: 'THE TITAN', short: 'TITAN', emoji: '🎭', title: 'Armored Juggernaut',
+    color: '#9dff3c', ui: 0x9dff3c,
+    desc: 'Heavy juggernaut mask and glowing venom tubes. Slow, relentless push with close-range suppression.',
+    taunts: [1, 9, 14],
+    hpMult: 1.65, speedMult: 0.72, damageMult: 1.32, fireRateMult: 1.35, accuracyMult: 0.86,
+    traits: { strafeFast: false, jumpDodge: false, grenades: false, spread: 1.12, pellets: 2, burst: 0, coverThreshold: 0.0, push: 1.0 },
+  },
+  shadow: {
+    id: 'shadow', name: 'THE SHADOW LORD', short: 'SHADOW LORD', emoji: '🗡️', title: 'Sith Obsidian',
+    color: '#ff3344', ui: 0xff3344,
+    desc: 'Matte-black cape, obsidian helmet and crimson visor. Calm flanking with deadly mid-range bursts.',
+    taunts: [4, 10, 12],
+    hpMult: 1.05, speedMult: 1.04, damageMult: 1.15, fireRateMult: 0.9, accuracyMult: 1.24,
+    traits: { strafeFast: false, jumpDodge: false, grenades: false, spread: 0.82, burst: 3, burstGap: 0.14, coverThreshold: 0.25, push: 0.6, flank: true },
+  },
+  heisenberg: {
+    id: 'heisenberg', name: 'HEISENBERG', short: 'HEISENBERG', emoji: '🧪', title: 'The Chemist',
+    color: '#f2c21a', ui: 0xf2c21a,
+    desc: 'Black porkpie hat, tinted glasses and a hazmat-yellow vest. Calculated cover-to-cover ambushes.',
+    taunts: [3, 6, 13],
+    hpMult: 1.0, speedMult: 0.9, damageMult: 1.05, fireRateMult: 1.0, accuracyMult: 1.18,
+    traits: { strafeFast: false, jumpDodge: false, grenades: false, spread: 0.9, burst: 2, burstGap: 0.18, coverHunter: true, coverThreshold: 0.72, push: 0.32 },
+  },
+  terminator: {
+    id: 'terminator', name: 'THE TERMINATOR', short: 'TERMINATOR', emoji: '🤖', title: 'Cyberdyne T-800',
+    color: '#ff5a3c', ui: 0xff5a3c,
+    desc: 'Chrome endoskeleton frame, leather jacket and burning red optics. Unstoppable heavy bursts.',
+    taunts: [7, 11, 16],
+    hpMult: 1.35, speedMult: 0.95, damageMult: 1.1, fireRateMult: 1.15, accuracyMult: 0.96,
+    traits: { strafeFast: false, jumpDodge: false, grenades: false, spread: 0.95, burst: 4, burstGap: 0.09, coverThreshold: 0.0, push: 0.85 },
+  },
+  don: {
+    id: 'don', name: 'THE DON', short: 'THE DON', emoji: '🌹', title: 'The Godfather',
+    color: '#d4af37', ui: 0xd4af37,
+    desc: 'Black tuxedo, crimson rose and a tommy gun. Calm, patient and lethal at mid range.',
+    taunts: [0, 8, 15],
+    hpMult: 1.2, speedMult: 0.82, damageMult: 1.25, fireRateMult: 0.95, accuracyMult: 1.12,
+    traits: { strafeFast: false, jumpDodge: false, grenades: false, spread: 0.88, burst: 3, burstGap: 0.16, coverThreshold: 0.35, push: 0.5 },
+  },
+};
+export const VILLAIN_IDS = Object.keys(VILLAINS);
+
 export const BOT_NAMES = [
   'VIPER', 'GHOST', 'RAVEN', 'ONYX', 'HAVOC', 'NOVA',
   'RAZOR', 'ECHO', 'RIFT', 'BLAZE', 'TALON', 'SPECTRE',
@@ -55,21 +133,47 @@ function getGeo() {
   // low-poly helmet dome
   const helmet = new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
   const helmetRim = new THREE.CylinderGeometry(0.195, 0.205, 0.045, 12);
+  // villain accessories
+  const coat = new THREE.BoxGeometry(0.62, 0.62, 0.12);
+  const tube = new THREE.CylinderGeometry(0.035, 0.035, 0.46, 8);
+  const hatBrim = new THREE.CylinderGeometry(0.27, 0.27, 0.028, 16);
+  const hatCrown = new THREE.CylinderGeometry(0.15, 0.17, 0.2, 14);
+  const cape = new THREE.BoxGeometry(0.7, 0.95, 0.045);
+  const mask = new THREE.BoxGeometry(0.25, 0.17, 0.1);
+  const rose = new THREE.SphereGeometry(0.055, 8, 6);
+  const bowtie = new THREE.BoxGeometry(0.18, 0.055, 0.04);
+  const lens = new THREE.BoxGeometry(0.105, 0.07, 0.03);
+  const hair = new THREE.BoxGeometry(0.29, 0.07, 0.29);
+  const bigShoulder = new THREE.BoxGeometry(0.24, 0.18, 0.32);
+  const minigunBarrel = new THREE.CylinderGeometry(0.055, 0.055, 0.5, 8);
   botGeoCache = {
     thigh, shin, boot, pelvis, torso, vest, pouch, pack, shoulder, head, visor,
     upperArm, foreArm, glove, gunBody, gunStock, gunBarrel, gunGuard, gunMag, gunOptic,
     helmet, helmetRim,
+    coat, tube, hatBrim, hatCrown, cape, mask, rose, bowtie, lens, hair, bigShoulder, minigunBarrel,
   };
   return botGeoCache;
 }
 
+const PALETTES = {
+  anarchist: { armor: 0x5b2a86, vest: 0x9b1b30, dark: 0x1a0f24, helmet: 0x2b1638, visor: 0x7dff5e, visorEm: 0x35ff5a, metal: 0.06, rough: 0.82 },
+  titan: { armor: 0x3c4047, vest: 0x23262b, dark: 0x15171a, helmet: 0x4b5058, visor: 0x9dff3c, visorEm: 0x6dff1a, metal: 0.45, rough: 0.6 },
+  shadow: { armor: 0x0e0f12, vest: 0x07080a, dark: 0x08080a, helmet: 0x0b0b0e, visor: 0xff2030, visorEm: 0xff0a1e, metal: 0.3, rough: 0.55 },
+  heisenberg: { armor: 0x2b2d31, vest: 0xe0b51a, dark: 0x121316, helmet: 0x1b1c20, visor: 0x15242c, visorEm: 0x0b2a38, metal: 0.12, rough: 0.78 },
+  terminator: { armor: 0x70767f, vest: 0x15161a, dark: 0x191b1f, helmet: 0x80868f, visor: 0xff3020, visorEm: 0xff1a08, metal: 0.8, rough: 0.38 },
+  don: { armor: 0x15151a, vest: 0x0e0e12, dark: 0x0a0a0c, helmet: 0x1c1a18, visor: 0x0d0d10, visorEm: 0x000000, metal: 0.18, rough: 0.72 },
+};
+
 export class Bot {
-  constructor(id, name, diff, scene, team = 1) {
+  constructor(id, name, diff, scene, team = 1, archetypeId = null) {
     this.id = id;
     this.name = name;
     this.diff = diff;
     this.team = team;
-    this.maxHp = diff.health;
+    this.archetypeId = VILLAINS[archetypeId] ? archetypeId : VILLAIN_IDS[id % VILLAIN_IDS.length];
+    this.villain = VILLAINS[this.archetypeId];
+    this.traits = this.villain.traits || {};
+    this.maxHp = Math.round(diff.health * (this.villain.hpMult || 1));
     this.hp = this.maxHp;
 
     this.pos = new THREE.Vector3();
@@ -99,11 +203,21 @@ export class Bot {
     this.strafeTimer = 0;
     this.coverTarget = null;
     this.coverTimer = 0;
+    this.coverHold = 0;
+    this.ambushT = 1.5 + Math.random() * 2;
     this.walkPhase = 0;
     this.hitFlash = 0;
     this.flinch = 0;
     this.moving = false;
     this.firedRecently = 0;
+
+    // archetype combat timers
+    this.burstLeft = 0;
+    this.burstT = 0;
+    this.grenadeTimer = 2.5 + Math.random() * 3;
+    this.jumpT = 1 + Math.random() * 2;
+    this.jumpY = 0;
+    this.jumpVel = 0;
 
     this._buildMesh(scene);
   }
@@ -111,24 +225,27 @@ export class Bot {
   _buildMesh(scene) {
     const g = getGeo();
     const group = new THREE.Group();
+    const v = this.villain;
+    const pal = PALETTES[this.archetypeId] || PALETTES.anarchist;
 
     const camoMap = getCamoTexture();
     const armorMat = new THREE.MeshStandardMaterial({
-      color: 0x9a9a8a, map: camoMap, roughness: 0.88, metalness: 0.05,
-      emissive: 0x000000, emissiveIntensity: 0.0,
+      color: pal.armor, map: this.archetypeId === 'heisenberg' || this.archetypeId === 'shadow' ? null : camoMap,
+      roughness: pal.rough, metalness: pal.metal, emissive: 0x000000, emissiveIntensity: 0,
     });
-    const vestMat = new THREE.MeshStandardMaterial({
-      color: this.team === 0 ? 0x2f3a52 : 0x2f3529, roughness: 0.86, metalness: 0.1,
-    });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.82, metalness: 0.12 });
-    const helmetMat = new THREE.MeshStandardMaterial({ color: 0x343a2c, roughness: 0.8, metalness: 0.15 });
+    const vestMat = new THREE.MeshStandardMaterial({ color: pal.vest, roughness: 0.8, metalness: Math.min(0.4, pal.metal + 0.05) });
+    const darkMat = new THREE.MeshStandardMaterial({ color: pal.dark, roughness: 0.82, metalness: 0.12 });
+    const helmetMat = new THREE.MeshStandardMaterial({ color: pal.helmet, roughness: pal.rough, metalness: pal.metal });
     const visorMat = new THREE.MeshStandardMaterial({
-      color: this.team === 0 ? 0x3fa4ff : 0xff4757,
-      emissive: this.team === 0 ? 0x2a6cff : 0xff2a3c,
-      emissiveIntensity: 1.8, roughness: 0.3,
+      color: pal.visor, emissive: pal.visorEm, emissiveIntensity: 1.9, roughness: 0.3,
     });
     const gunMat = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.5, metalness: 0.65 });
-    this.mats = { armorMat, vestMat, darkMat, helmetMat, visorMat, gunMat };
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: v.ui, emissive: v.ui, emissiveIntensity: 1.25, roughness: 0.35, metalness: 0.2,
+    });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: 0.28, metalness: 0.92 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xc99b7a, roughness: 0.78, metalness: 0.02 });
+    this.mats = { armorMat, vestMat, darkMat, helmetMat, visorMat, gunMat, accentMat, metalMat, skinMat };
 
     const add = (parent, geo, mat, x, y, z, part) => {
       const m = new THREE.Mesh(geo, mat);
@@ -189,10 +306,10 @@ export class Bot {
     const head = new THREE.Group();
     head.position.set(0, 0.68, 0);
     torso.add(head);
-    add(head, g.head, darkMat, 0, 0.02, 0, 'head');
+    add(head, g.head, this.archetypeId === 'don' ? skinMat : darkMat, 0, 0.02, 0, 'head');
     add(head, g.helmet, helmetMat, 0, 0.075, 0, 'head');
     add(head, g.helmetRim, helmetMat, 0, 0.035, 0, 'head');
-    add(head, g.visor, visorMat, 0, 0.02, 0.145, 'head');
+    const visorMesh = add(head, g.visor, visorMat, 0, 0.02, 0.145, 'head');
 
     // arms
     const armL = new THREE.Group();
@@ -226,6 +343,80 @@ export class Bot {
     add(gunG, g.gunMag, darkMat, 0, -0.13, 0.03);
     add(gunG, g.gunOptic, darkMat, 0, 0.085, 0.02);
 
+    // ---- archetype-specific armor and accessories ----
+    if (this.archetypeId === 'anarchist') {
+      // long purple coat tails + crimson lapels + green hair
+      const tailL = add(body, g.coat, vestMat, 0, 0.72, -0.17);
+      tailL.scale.set(0.95, 1.0, 1.0);
+      tailL.rotation.x = 0.08;
+      add(body, g.coat, vestMat, -0.2, 0.72, -0.16).scale.set(0.42, 1.0, 1.0);
+      add(body, g.coat, vestMat, 0.2, 0.72, -0.16).scale.set(0.42, 1.0, 1.0);
+      add(torso, g.vest, armorMat, 0, 0.56, 0.02).scale.set(0.74, 0.3, 0.9);
+      add(torso, g.pouch, accentMat, -0.22, 0.36, 0.25).scale.set(0.7, 0.7, 0.5);
+      add(head, g.hair, accentMat, 0, 0.2, -0.02, 'head').scale.set(1.02, 1.1, 1.02);
+      add(head, g.visor, visorMat, 0, -0.075, 0.15, 'head').scale.set(0.75, 0.5, 0.8);
+    } else if (this.archetypeId === 'titan') {
+      // juggernaut bulk, mask and glowing venom tubes
+      add(torso, g.bigShoulder, vestMat, -0.4, 0.54, 0);
+      add(torso, g.bigShoulder, vestMat, 0.4, 0.54, 0);
+      add(torso, g.vest, armorMat, 0, 0.36, 0.06).scale.set(0.92, 0.86, 0.9);
+      add(head, g.mask, darkMat, 0, -0.05, 0.145, 'head');
+      add(head, g.mask, metalMat, 0, 0.03, 0.16, 'head').scale.set(0.82, 0.42, 0.8);
+      const tubeL = add(torso, g.tube, accentMat, -0.33, 0.38, -0.26);
+      tubeL.rotation.z = -0.22;
+      const tubeR = add(torso, g.tube, accentMat, 0.33, 0.38, -0.26);
+      tubeR.rotation.z = 0.22;
+      const tubeB = add(torso, g.tube, accentMat, 0, 0.36, -0.34);
+      tubeB.rotation.x = 0.1;
+      add(gunG, g.minigunBarrel, metalMat, 0, 0.01, 0.48).rotation.x = Math.PI / 2;
+      add(gunG, g.minigunBarrel, metalMat, 0.035, 0.01, 0.48).rotation.x = Math.PI / 2;
+      group.scale.setScalar(1.07);
+    } else if (this.archetypeId === 'shadow') {
+      // matte black cape, obsidian helmet and crimson visor
+      const capeMesh = add(body, g.cape, darkMat, 0, 0.96, -0.24);
+      capeMesh.rotation.x = 0.1;
+      add(torso, g.helmetRim, helmetMat, 0, 0.6, 0).scale.set(1.26, 1.2, 1.26);
+      const dome = add(head, g.helmet, helmetMat, 0, 0.08, 0, 'head');
+      dome.scale.set(1.12, 1.21, 1.12);
+      add(head, g.mask, darkMat, 0, -0.045, 0.14, 'head').scale.set(1.0, 0.72, 0.8);
+      visorMesh.scale.set(1.08, 0.82, 1.0);
+      visorMesh.position.y = 0.045;
+      add(torso, g.vest, darkMat, 0, 0.61, 0).scale.set(1.12, 0.24, 1.1);
+      this.visorMat = visorMat;
+      // extend the rifle into a dark precision blade-rifle
+      add(gunG, g.gunBarrel, metalMat, 0, 0.01, 0.58).scale.set(0.8, 0.8, 1.5);
+    } else if (this.archetypeId === 'heisenberg') {
+      // black porkpie hat, tinted glasses, goatee
+      add(head, g.hatBrim, darkMat, 0, 0.175, 0, 'head');
+      add(head, g.hatCrown, darkMat, 0, 0.27, 0, 'head');
+      const lensL = add(head, g.lens, visorMat, -0.075, 0.03, 0.15, 'head');
+      const lensR = add(head, g.lens, visorMat, 0.075, 0.03, 0.15, 'head');
+      lensL.scale.set(1, 1, 1); lensR.scale.set(1, 1, 1);
+      add(head, g.mask, darkMat, 0, -0.095, 0.135, 'head').scale.set(0.55, 0.32, 0.5);
+      // hazmat-yellow vest panels
+      add(torso, g.pouch, accentMat, -0.24, 0.34, 0.225).scale.set(0.8, 1.5, 0.6);
+      add(torso, g.pouch, accentMat, 0.24, 0.34, 0.225).scale.set(0.8, 1.5, 0.6);
+    } else if (this.archetypeId === 'terminator') {
+      // chrome endoskeleton limbs, leather jacket, burning red optics
+      add(armL, g.upperArm, metalMat, 0, -0.17, 0).scale.set(0.86, 1.0, 0.86);
+      add(armR, g.upperArm, metalMat, 0, -0.17, 0).scale.set(0.86, 1.0, 0.86);
+      add(torso, g.vest, darkMat, 0, 0.62, 0).scale.set(1.05, 0.34, 1.06);
+      add(head, g.mask, metalMat, 0, -0.015, 0.135, 'head').scale.set(0.85, 0.9, 0.6);
+      add(head, g.lens, visorMat, -0.07, 0.045, 0.15, 'head');
+      add(head, g.lens, visorMat, 0.07, 0.045, 0.15, 'head');
+      add(gunG, g.minigunBarrel, metalMat, 0, 0.01, 0.46).rotation.x = Math.PI / 2;
+    } else if (this.archetypeId === 'don') {
+      // black tuxedo, bow tie, crimson rose
+      add(torso, g.bowtie, darkMat, 0, 0.56, 0.235).scale.set(1, 1, 1);
+      add(torso, g.pouch, accentMat, -0.18, 0.42, 0.235).scale.set(0.9, 0.75, 0.45);
+      add(torso, g.rose, accentMat, 0.19, 0.46, 0.24).scale.set(1, 1, 0.7);
+      visorMesh.visible = false;
+      add(head, g.lens, darkMat, -0.07, 0.045, 0.15, 'head');
+      add(head, g.lens, darkMat, 0.07, 0.045, 0.15, 'head');
+      // tommy gun drum magazine
+      add(gunG, g.minigunBarrel, darkMat, 0, -0.14, 0.06).rotation.z = Math.PI / 2;
+    }
+
     group.traverse((o) => {
       if (o.isMesh) {
         o.userData.botId = this.id;
@@ -237,11 +428,81 @@ export class Bot {
     this.rig = { body, torso, head, legL, legR, shinL, shinR, armL, armR, foreL, foreR, gunG };
     this._resetPose();
 
+    // floating overhead villain nameplate + health bar
+    this._buildNameplate(group);
+
     group.visible = false;
     group.userData.botId = this.id;
     scene.add(group);
     this.mesh = group;
     this.scene = scene;
+  }
+
+  _buildNameplate(group) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false });
+    const spr = new THREE.Sprite(mat);
+    spr.scale.set(2.7, 0.675, 1);
+    spr.position.set(0, 2.55, 0);
+    spr.renderOrder = 20;
+    group.add(spr);
+    this.plate = { canvas, tex, mat, spr, lastHp: -1 };
+    this._drawNameplate();
+  }
+
+  _drawNameplate() {
+    const p = this.plate;
+    if (!p) return;
+    const { canvas, tex } = p;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const v = this.villain;
+    const friendly = this.team === 0;
+    const accent = friendly ? '#4db8ff' : v.color;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // glass pill background
+    const r = 22;
+    ctx.beginPath();
+    ctx.moveTo(10 + r, 8);
+    ctx.lineTo(502 - r, 8);
+    ctx.quadraticCurveTo(502, 8, 502, 8 + r);
+    ctx.lineTo(502, 92 - r);
+    ctx.quadraticCurveTo(502, 92, 502 - r, 92);
+    ctx.lineTo(10 + r, 92);
+    ctx.quadraticCurveTo(10, 92, 10, 92 - r);
+    ctx.lineTo(10, 8 + r);
+    ctx.quadraticCurveTo(10, 8, 10 + r, 8);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(4, 7, 12, 0.74)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = accent;
+    ctx.stroke();
+    // villain emoji + name
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.font = '34px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    ctx.fillText(v.emoji, 48, 50);
+    ctx.font = '900 34px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#f2f6fb';
+    const label = (friendly ? this.name : v.name).toUpperCase();
+    ctx.fillText(label.length > 19 ? label.slice(0, 18) + '…' : label, 270, 50);
+    // health bar
+    const bx = 34, by = 100, bw = 444, bh = 16;
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(bx, by, bw, bh);
+    const frac = Math.max(0, Math.min(1, this.hp / this.maxHp));
+    ctx.fillStyle = frac > 0.5 ? accent : frac > 0.25 ? '#ffb347' : '#ff3b4e';
+    ctx.fillRect(bx, by, bw * frac, bh);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, bw, bh);
+    tex.needsUpdate = true;
+    p.lastHp = this.hp;
   }
 
   _resetPose() {
@@ -281,6 +542,8 @@ export class Bot {
     this.ammo = this.magSize;
     this.coverTarget = null;
     this.coverTimer = 0;
+    this.coverHold = 0;
+    this.ambushT = 1.5 + Math.random() * 2;
     this.strafeTimer = 0;
     this.strafeDir = Math.random() < 0.5 ? 1 : -1;
     this.hitFlash = 0;
@@ -288,6 +551,12 @@ export class Bot {
     this.walkPhase = Math.random() * 6;
     this.firedRecently = 0;
     this.respawnTimer = 0;
+    this.burstLeft = 0;
+    this.burstT = 0;
+    this.grenadeTimer = 2.5 + Math.random() * 3;
+    this.jumpT = 1 + Math.random() * 2;
+    this.jumpY = 0;
+    this.jumpVel = 0;
     this._resetPose();
     this.rig.gunG.scale.z = this.sniper ? 1.35 : 1;
     this.mesh.visible = true;
@@ -295,6 +564,10 @@ export class Bot {
     this.mesh.position.set(this.pos.x, 0, this.pos.z);
     this.mats.armorMat.emissive.setHex(0x000000);
     this.mats.armorMat.emissiveIntensity = 0;
+    if (this.plate) {
+      this.plate.spr.visible = true;
+      this._drawNameplate();
+    }
   }
 
   die() {
@@ -306,6 +579,10 @@ export class Bot {
     this.respawnTimer = 3.2;
     this.path = [];
     this.coverTarget = null;
+    this.burstLeft = 0;
+    this.jumpY = 0;
+    this.jumpVel = 0;
+    if (this.plate) this.plate.spr.visible = false;
   }
 
   _updateDeath(dt) {
@@ -342,6 +619,7 @@ export class Bot {
     this.hitFlash = 0.14;
     this.flinch = Math.min(0.26, this.flinch + 0.14 + amount * 0.001);
     this.reactTimer = Math.min(this.reactTimer, 0.05);
+    if (this.plate && this.hp !== this.plate.lastHp) this._drawNameplate();
     if (fromPos) {
       const dx = fromPos.x - this.pos.x;
       const dz = fromPos.z - this.pos.z;
@@ -368,6 +646,8 @@ export class Bot {
 
     const player = game.player;
     const nav = game.world.nav;
+    const v = this.villain;
+    const tr = this.traits;
 
     // ---- choose a target based on team ----
     let targetPos = null;
@@ -427,7 +707,10 @@ export class Bot {
       this.los = targetAlive && dist < 70 && game.hasLOS(_eye, _target);
     }
     if (!targetAlive) this.los = false;
-    if (this.los && !this.prevLos) this.reactTimer = this.diff.reaction;
+    if (this.los && !this.prevLos) {
+      this.reactTimer = this.diff.reaction;
+      if (this.team === 1 && game.botTaunt) game.botTaunt(this, 'spot');
+    }
     this.prevLos = this.los;
     this.reactTimer = Math.max(0, this.reactTimer - dt);
 
@@ -441,17 +724,73 @@ export class Bot {
       this.reloadTimer = this.sniper ? 2.8 : 1.9 + Math.random() * 0.4;
     }
 
-    if (this.los && this.reactTimer <= 0 && this.fireTimer <= 0 && this.reloadTimer <= 0 && dist < 55) {
-      this._shoot(game, _eye, _target, dist, dx, dz);
+    // burst fire (Shadow Lord / Heisenberg / Terminator / Don)
+    if (this.burstLeft > 0) {
+      this.burstT -= dt;
+      if (this.burstT <= 0) {
+        if (this.los && this.reactTimer <= 0 && this.reloadTimer <= 0 && dist < 55) {
+          this.burstLeft--;
+          this._shoot(game, _eye, _target, dist, dx, dz, true);
+          this.burstT = tr.burstGap || 0.14;
+        } else {
+          this.burstLeft = 0;
+        }
+      }
+    }
+
+    if (this.burstLeft <= 0 && this.los && this.reactTimer <= 0 && this.fireTimer <= 0 && this.reloadTimer <= 0 && dist < 55) {
+      this._shoot(game, _eye, _target, dist, dx, dz, false);
+    }
+
+    // ---- archetype gadgets ----
+    if (tr.grenades && this.team === 1 && this.los && dist > 5 && dist < 26) {
+      this.grenadeTimer -= dt;
+      if (this.grenadeTimer <= 0) {
+        this.grenadeTimer = 4 + Math.random() * 3;
+        if (game.spawnBotGrenade) game.spawnBotGrenade(this, targetPos);
+      }
+    }
+    if (tr.jumpDodge) {
+      this.jumpT -= dt;
+      if (this.jumpT <= 0 && this.jumpY <= 0) {
+        this.jumpT = 1.2 + Math.random() * 1.9;
+        if (this.los || this.hp < this.maxHp * 0.7) {
+          this.jumpVel = 3.8;
+          this.jumpY = 0.01;
+        }
+      }
+    }
+    if (this.jumpY > 0 || this.jumpVel > 0) {
+      this.jumpVel -= 11 * dt;
+      this.jumpY += this.jumpVel * dt;
+      if (this.jumpY <= 0) { this.jumpY = 0; this.jumpVel = 0; }
     }
 
     // ---- movement decisions ----
     let moveX = 0;
     let moveZ = 0;
-    let speed = this.diff.speed;
-    const hurt = this.hp < this.maxHp * 0.32 || this.reloadTimer > 0;
+    let speed = this.diff.speed * (v.speedMult || 1);
+    const hurt = this.hp < this.maxHp * (tr.coverThreshold ?? 0.32) || this.reloadTimer > 0;
 
-    if (hurt && !this.sniper) {
+    // Heisenberg-style cover-to-cover ambush
+    if (tr.coverHunter) {
+      if (this.state === 'cover' && this.coverHold > 0) {
+        this.coverHold -= dt;
+        if (this.coverHold <= 0 && !hurt) { this.state = 'roam'; this.coverTarget = null; this.coverTimer = 0; }
+      } else {
+        this.ambushT -= dt;
+        if (this.ambushT <= 0 && this.state !== 'cover') {
+          this.ambushT = 2.4 + Math.random() * 2;
+          this.coverHold = 1.4 + Math.random() * 0.9;
+          this.coverTimer = 0;
+          this.coverTarget = null;
+          this.state = 'cover';
+        }
+      }
+    }
+    const inCoverState = this.state === 'cover' || hurt;
+
+    if (inCoverState && !this.sniper) {
       this.state = 'cover';
       this.coverTimer -= dt;
       if (this.coverTimer <= 0 || !this.coverTarget) {
@@ -467,27 +806,40 @@ export class Bot {
         moveX = wp.x - this.pos.x;
         moveZ = wp.z - this.pos.z;
         speed *= 1.1;
-      } else if (this.los) {
+      } else if (this.los && this.coverHold <= 0) {
         this.coverTarget = null;
         this.coverTimer = 0;
+        if (!hurt) this.state = 'roam';
       }
     } else if (this.los) {
       this.state = 'combat';
       this.strafeTimer -= dt;
       if (this.strafeTimer <= 0) {
-        this.strafeTimer = 0.45 + Math.random() * 0.85;
+        this.strafeTimer = tr.strafeFast ? 0.18 + Math.random() * 0.36 : 0.45 + Math.random() * 0.85;
         this.strafeDir = Math.random() < 0.5 ? 1 : -1;
       }
       const nx = dx / dist;
       const nz = dz / dist;
       moveX += -nz * this.strafeDir;
       moveZ += nx * this.strafeDir;
-      if (dist > this.diff.preferRange + 5) {
-        moveX += nx * 0.9;
-        moveZ += nz * 0.9;
-      } else if (dist < 4.2) {
-        moveX -= nx * 0.9;
-        moveZ -= nz * 0.9;
+      const push = tr.push ?? 0.9;
+      const prefer = (v.preferRange ?? this.diff.preferRange);
+      const retreatMin = push >= 0.8 ? 2.4 : tr.coverHunter ? 7.5 : 4.2;
+      if (tr.flank) {
+        // calm wide flanking arc around the target
+        const flankBias = dist > prefer ? 1.0 : 0.35;
+        moveX += nx * flankBias;
+        moveZ += nz * flankBias;
+      } else if (dist > prefer + 4) {
+        moveX += nx * push * 1.1;
+        moveZ += nz * push * 1.1;
+      } else if (dist < retreatMin) {
+        moveX -= nx * (tr.coverHunter ? 1.1 : push);
+        moveZ -= nz * (tr.coverHunter ? 1.1 : push);
+      }
+      if (tr.coverHunter && dist < prefer - 4) {
+        moveX -= nx * 0.6;
+        moveZ -= nz * 0.6;
       }
     } else {
       this.state = 'roam';
@@ -558,7 +910,7 @@ export class Bot {
     r.head.rotation.x = -0.2 * fl;
     r.head.rotation.y = this.los ? Math.sin(game.time * 1.2 + this.id) * 0.08 : 0;
 
-    this.mesh.position.set(this.pos.x, 0, this.pos.z);
+    this.mesh.position.set(this.pos.x, this.jumpY, this.pos.z);
     this.mesh.rotation.y = this.yaw;
   }
 
@@ -575,16 +927,27 @@ export class Bot {
     return null;
   }
 
-  _shoot(game, eye, target, dist, dx, dz) {
+  _shoot(game, eye, target, dist, dx, dz, isBurst = false) {
     const sniper = this.sniper;
-    this.fireTimer = (sniper ? 2.5 + Math.random() * 0.8 : (1 / this.diff.fireRate) * (0.85 + Math.random() * 0.35));
+    const v = this.villain;
+    const tr = this.traits;
+    const rate = this.diff.fireRate * (v.fireRateMult || 1);
+    if (!isBurst) {
+      this.fireTimer = (sniper ? 2.5 + Math.random() * 0.8 : (1 / rate) * (0.85 + Math.random() * 0.35));
+      if (tr.burst && tr.burst > 1) {
+        this.burstLeft = tr.burst - 1;
+        this.burstT = tr.burstGap || 0.14;
+      }
+    }
     this.ammo--;
     this.firedRecently = 1.6;
     // recoil kick on the rifle pose
     this.flinch = Math.min(0.26, this.flinch + (sniper ? 0.18 : 0.06));
 
     _dir.copy(target).sub(eye).normalize();
-    const spreadBase = (1 - this.diff.accuracy) * (sniper ? 0.07 : 0.16);
+    const acc = Math.min(0.94, this.diff.accuracy * (v.accuracyMult || 1));
+    let spreadBase = (1 - acc) * (sniper ? 0.07 : 0.16) * (tr.spread || 1);
+    if (tr.pellets) spreadBase *= 1.5;
     _dir.x += (Math.random() * 2 - 1) * spreadBase;
     _dir.y += (Math.random() * 2 - 1) * spreadBase * 0.55;
     _dir.z += (Math.random() * 2 - 1) * spreadBase;
@@ -597,10 +960,11 @@ export class Bot {
     const along = _tmp.dot(_dir);
     let hit = false;
     let endPoint = null;
+    const hitRadius = tr.pellets ? 0.78 : 0.62;
     if (along > 0) {
       _tmp.copy(_dir).multiplyScalar(along).add(eye);
       const miss = _tmp.distanceTo(target);
-      if (miss < 0.62 && along < wallDist) hit = true;
+      if (miss < hitRadius && along < wallDist) hit = true;
     }
     if (hit) {
       endPoint = target;
@@ -610,18 +974,25 @@ export class Bot {
     }
 
     game.audio.enemyShot(dist, sniper);
-    game.tracer(eye, endPoint, sniper ? 0xffd257 : 0xff6b6b, sniper ? 0.09 : 0.055);
+    const tracerCol = this.archetypeId === 'shadow' ? 0xff3344 : this.archetypeId === 'titan' ? 0x9dff3c : this.archetypeId === 'anarchist' ? 0xb06bff : sniper ? 0xffd257 : 0xff6b6b;
+    game.tracer(eye, endPoint, tracerCol, sniper ? 0.09 : 0.055);
 
     if (hit) {
-      const dmg = sniper ? this.diff.damage * 3.0 : this.diff.damage;
-      if (this.currentTargetIsPlayer) game.damagePlayer(dmg, this.pos, this.name);
-      else if (this.currentTargetBot) game.damageBot(this.currentTargetBot, dmg, this.pos, this.team);
+      const dmg = (sniper ? this.diff.damage * 3.0 : this.diff.damage) * (v.damageMult || 1) * (tr.pellets ? 1.55 : 1);
+      if (this.currentTargetIsPlayer) {
+        game.damagePlayer(dmg, this.pos, this.name);
+        if (game.botTaunt) game.botTaunt(this, 'hit');
+      } else if (this.currentTargetBot) game.damageBot(this.currentTargetBot, dmg, this.pos, this.team);
     }
   }
 
   dispose() {
     if (this.scene) this.scene.remove(this.mesh);
-    Object.values(this.mats).forEach((m) => m.dispose());
+    Object.values(this.mats).forEach((m) => { if (m && m.dispose) m.dispose(); });
+    if (this.plate) {
+      if (this.plate.tex) this.plate.tex.dispose();
+      if (this.plate.mat) this.plate.mat.dispose();
+    }
   }
 }
 

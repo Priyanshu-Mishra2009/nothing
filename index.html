@@ -33,6 +33,7 @@
     <div class="live-badge" id="live-badge" title="Live engine status">
       <i class="live-dot"></i><span id="live-fps">LIVE — 60 FPS</span>
     </div>
+    <button type="button" class="sound-toggle" id="btn-sound" title="Toggle tactical UI sound" aria-pressed="false">🔊 SOUND: ON</button>
   </header>
 
   <main id="top">
@@ -40,6 +41,24 @@
     <section class="tab-panel active" data-tab-panel="play">
       <div class="play-layout">
         <aside class="side-panel" aria-label="Quick setup">
+          <div class="side-card tilt villain-card">
+            <h4 class="side-title">Villain Holo-Preview</h4>
+            <div class="holo-wrap" id="holo-wrap">
+              <canvas id="archetype-preview" aria-label="Live 3D preview of the selected villain archetype"></canvas>
+              <span class="holo-scan"></span>
+              <div class="holo-meta">
+                <span id="holo-name">🃏 THE ANARCHIST</span>
+                <span id="holo-weapon">VK-7 Assault Rifle</span>
+              </div>
+            </div>
+            <div class="villain-pills" id="villain-select" role="group" aria-label="Choose villain archetype"></div>
+            <div class="calling-card">
+              <span class="cc-label">★ Player Calling Card</span>
+              <p id="calling-card-text">“I don't chase. I attract.”</p>
+              <button type="button" class="btn small manifesto-btn" id="btn-manifesto">📜 Manifesto / All 20 Codes</button>
+            </div>
+          </div>
+
           <div class="side-card">
             <h4 class="side-title">Quick loadout</h4>
             <div class="quick-loadout" id="quick-loadout">
@@ -161,12 +180,25 @@
               <div class="scope" id="scope"><i class="s-h"></i><i class="s-v"></i></div>
             </div>
 
+            <div class="deploy-splash" id="deploy-splash" aria-hidden="true">
+              <span class="deploy-eyebrow">DEPLOYING TO ZERO HOUR</span>
+              <strong id="deploy-villain">🃏 THE ANARCHIST — Agent of Chaos</strong>
+              <p id="deploy-tagline">“I don't chase. I attract.”</p>
+            </div>
+            <div class="clutch-banner" id="clutch-banner" aria-live="polite">
+              <span class="clutch-tag">CLUTCH</span>
+              <p id="clutch-text"></p>
+            </div>
+            <div class="taunt-layer" id="taunt-layer" aria-live="polite"><div class="taunt-pop"></div></div>
+
             <div class="overlay" id="overlay">
               <div class="screen" id="screen-start">
                 <div class="screen-head">
                   <p class="eyebrow">Tactical Arena FPS · Browser · Free</p>
                   <h1>VORTEX<span>OPS</span> <em>Zero Hour</em></h1>
                   <p class="sub">Choose a mode, an arena and a bot difficulty. Then hit PLAY to lock your mouse and drop in.</p>
+                  <p class="hero-tagline" id="hero-tagline" aria-live="polite">“I don't chase. I attract.”</p>
+                  <p class="hero-kicker">FEATURED VILLAIN · <span id="hero-villain">🃏 THE ANARCHIST</span></p>
                 </div>
                 <div class="setup-grid">
                   <div class="setup-block">
@@ -217,6 +249,7 @@
               <div class="screen hidden" id="screen-end">
                 <p class="eyebrow" id="end-eyebrow">Match complete</p>
                 <h2 id="end-title">VICTORY</h2>
+                <p class="end-tagline" id="end-tagline"></p>
                 <div class="stats" id="end-stats"></div>
                 <p class="hint" id="end-reward"></p>
                 <div class="screen-actions">
@@ -282,6 +315,17 @@
       <div class="modal-card">
         <div class="modal-head"><h3>Reference Gallery</h3><button type="button" class="modal-close" data-close="ref-gallery-modal">✕</button></div>
         <div id="ref-gallery-grid" class="ref-gallery-grid"></div>
+      </div>
+    </div>
+
+    <div class="modal" id="manifesto-modal" hidden>
+      <div class="modal-card manifesto-card">
+        <div class="modal-head">
+          <h3>📜 Sigma Manifesto — All 20 Codes</h3>
+          <button type="button" class="modal-close" data-close="manifesto-modal">✕</button>
+        </div>
+        <p class="hint manifesto-hint">Pin any line as your active Player Calling Card motto. The lobby hero rotator still cycles all 20.</p>
+        <div id="manifesto-list" class="manifesto-list"></div>
       </div>
     </div>
 

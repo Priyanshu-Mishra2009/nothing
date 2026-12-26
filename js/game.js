@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AudioFX } from './audio.js';
 import { MAP_DEFS, MAP_IDS, buildWorld } from './maps.js';
-import { Bot, DIFFICULTIES, BOT_NAMES } from './ai.js';
+import { Bot, DIFFICULTIES, BOT_NAMES, VILLAINS, VILLAIN_IDS, TAGLINES } from './ai.js';
 import { WEAPONS, buildViewModel } from './weapons.js';
 import { SWAS } from './swas.js';
 import { getBulletHoleTexture, getSoftDiscTexture, setAnisotropy } from './textures.js';
@@ -151,6 +151,11 @@ export class Game {
     this._jwTimer = null;
     this.cinemaQuotes = true;
     this._cinemaCooldown = 0;
+    this._tauntCooldown = 0;
+    this._clutchShown = false;
+    this._tauntTimer = null;
+    this._splashTimer = null;
+    this._clutchTimer = null;
     this.onStateChange = null;
     this.onEnd = null;
     this.onKill = null;
@@ -356,6 +361,7 @@ export class Game {
       'killfeed', 'radar', 'radar-wrap', 'weapon-name', 'ammo-text', 'ammo-reserve', 'ammo-icons',
       'reload-wrap', 'reload-fill', 'weapon-slots', 'crosshair', 'hitmarker', 'dmg-ring', 'hurt', 'scope',
       'wanted', 'wasted', 'cheat-ind', 'jw-log',
+      'taunt-layer', 'deploy-splash', 'deploy-tagline', 'deploy-villain', 'clutch-banner', 'clutch-text',
     ];
     for (const id of ids) this.dom[id] = document.getElementById(id);
     this.dom.radarCtx = this.dom.radar ? this.dom.radar.getContext('2d') : null;
@@ -537,6 +543,8 @@ export class Game {
     this.audio.resume();
     this.setupMatch();
     this.setState('armed');
+    this.showDeploySplash();
+    this.audio.uiDeploy();
     this.requestLock();
   }
 
@@ -545,7 +553,23 @@ export class Game {
     this.audio.resume();
     this.setupMatch();
     this.setState('armed');
+    this.showDeploySplash();
+    this.audio.uiDeploy();
     this.requestLock();
+  }
+
+  /** Pre-match deployment splash with a Sigma line and the featured villain. */
+  showDeploySplash() {
+    const id = VILLAINS[this.settings.featuredVillain] ? this.settings.featuredVillain : VILLAIN_IDS[Math.floor(Math.random() * VILLAIN_IDS.length)];
+    const v = VILLAINS[id];
+    const el = this.dom['deploy-splash'];
+    if (!el) return;
+    const line = TAGLINES[Math.floor(Math.random() * TAGLINES.length)];
+    if (this.dom['deploy-villain']) this.dom['deploy-villain'].textContent = `${v.emoji} ${v.name} — ${v.title}`;
+    if (this.dom['deploy-tagline']) this.dom['deploy-tagline'].textContent = `“${line}”`;
+    el.classList.add('show');
+    if (this._splashTimer) clearTimeout(this._splashTimer);
+    this._splashTimer = setTimeout(() => { if (el) el.classList.remove('show'); }, 1900);
   }
 
   pause() {
@@ -607,6 +631,9 @@ export class Game {
       time: Math.round(this.timePlayed),
       victory,
       points: Math.max(10, Math.round(this.score / 10) + (victory ? 25 : 0)),
+      tagline: victory
+        ? TAGLINES[[12, 14, 17][Math.floor(Math.random() * 3)]]
+        : TAGLINES[[19, 0, 2][Math.floor(Math.random() * 3)]],
     };
     if (this.onEnd) this.onEnd(result);
   }
@@ -736,9 +763,11 @@ export class Game {
       friendlyCount = 0;
     }
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+    const villainOrder = [...VILLAIN_IDS].sort(() => Math.random() - 0.5);
     let idCounter = 0;
     for (let i = 0; i < friendlyCount; i++) {
-      const bot = new Bot(idCounter++, names[idCounter % names.length], diff, this.scene, 0);
+      const arch = villainOrder[(i + 2) % villainOrder.length];
+      const bot = new Bot(idCounter++, names[idCounter % names.length], diff, this.scene, 0, arch);
       bot.sniper = modeId === 'sniper';
       const spawn = this.pickBotSpawn();
       bot.spawn(spawn);
@@ -746,7 +775,8 @@ export class Game {
       this.bots.push(bot);
     }
     for (let i = 0; i < enemyCount; i++) {
-      const bot = new Bot(idCounter++, names[idCounter % names.length], diff, this.scene, 1);
+      const arch = villainOrder[i % villainOrder.length];
+      const bot = new Bot(idCounter++, VILLAINS[arch].name, diff, this.scene, 1, arch);
       bot.sniper = modeId === 'sniper';
       const spawn = this.pickBotSpawn();
       bot.spawn(spawn);
@@ -771,6 +801,8 @@ export class Game {
     this._refreshSlotHud();
     this.killStreak = 0;
     this._lowHpShown = false;
+    this._clutchShown = false;
+    this._tauntCooldown = 0;
     this.showJohnWick('🕶️ People keep asking if I\'m back... Yeah, I\'m thinking I\'m back.');
     this._syncCamera();
     this.updateViewModel(0.016, true);
@@ -1146,9 +1178,25 @@ export class Game {
     vel.y += 3.6;
     vel.x += p.vel.x * 0.5;
     vel.z += p.vel.z * 0.5;
-    this.grenades.push({ mesh, vel, fuse: 1.65, bounces: 0 });
+    this.grenades.push({ mesh, vel, fuse: 1.65, bounces: 0, ownerTeam: 0 });
     this.audio.throwG();
     this.addFeed('<b>FRAG</b> thrown');
+  }
+
+  /** Thrown by THE ANARCHIST: lobbed frag aimed at the target. */
+  spawnBotGrenade(bot, targetPos) {
+    if (!bot || bot.dead || !this.world) return;
+    const mesh = new THREE.Mesh(this.grenadeGeo, this.grenadeMat);
+    const start = new THREE.Vector3(bot.pos.x, 1.45, bot.pos.z);
+    mesh.position.copy(start);
+    mesh.scale.setScalar(1.15);
+    this.scene.add(mesh);
+    const dx = targetPos.x - start.x;
+    const dz = targetPos.z - start.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const vel = new THREE.Vector3((dx / d) * Math.min(14, 7 + d * 0.35), 5.2, (dz / d) * Math.min(14, 7 + d * 0.35));
+    this.grenades.push({ mesh, vel, fuse: 1.9, bounces: 0, ownerTeam: 1 });
+    this.audio.throwG();
   }
 
   // ===================================================================
@@ -1379,6 +1427,7 @@ export class Game {
     if (p.hp > 0 && p.hp < 25 && !this._lowHpShown) {
       this._lowHpShown = true;
       this.showJohnWick('🩸 Everything\'s got a price. I\'m still standing.');
+      this.showClutch(TAGLINES[13], 'LOW HP — STAY SHARP');
     }
     if (p.hp <= 0) {
       p.hp = 0;
@@ -1413,6 +1462,8 @@ export class Game {
     if (MODES[this.settings.mode] && MODES[this.settings.mode].team) this.teamKills[1]++;
     this.audio.death();
     this.showJohnWick('⚰️ Tell them... tell them all... whoever comes, I\'ll kill them.');
+    const killer = this.bots.find((b) => !b.dead && b.team === 1 && b.name === by);
+    if (killer) this.botTaunt(killer, 'kill', true);
     this.addFeed(`<b class="bad kf-you">${escapeHtml(by || 'Thirst')}</b>${weaponIconSvg('assault')}<span class="kf-victim">YOU</span>`, true);
     this.setAnnounce('YOU ARE DOWN', `Respawning in 3…`);
   }
@@ -1426,8 +1477,16 @@ export class Game {
       const lines = ['🎯 One bullet. One problem solved.', '🎯 Precision isn\'t luck. It\'s discipline.'];
       this.showJohnWick(lines[Math.floor(Math.random() * lines.length)]);
     }
-    if (this.killStreak === 3) this.showJohnWick('🔥 They sent a squad. They should have sent an army.');
-    if (this.killStreak === 5) this.showJohnWick('💀 I am not the man you send to kill the Boogeyman. I am the one you send to kill the fucking Boogeyman.');
+    const streakLine = { 3: TAGLINES[3], 5: TAGLINES[7], 7: TAGLINES[11], 10: TAGLINES[12] }[this.killStreak];
+    if (streakLine) {
+      this.showJohnWick(`🔥 ${streakLine}`);
+      this.setAnnounce(`KILLSTREAK ×${this.killStreak}`, streakLine);
+      this.audio.bassStinger();
+    }
+    if (this.player.alive && this.player.hp < 30 && !this._clutchShown) {
+      this._clutchShown = true;
+      this.showClutch(TAGLINES[18], 'CLUTCH KILL — NO REGRETS');
+    }
     // wanted level rises with each kill
     this.wantedLevel = Math.min(5, this.wantedLevel + 1);
     this.wantedDecay = 12;
@@ -1669,14 +1728,14 @@ export class Game {
       g.mesh.rotation.z += dt * 4;
 
       if (g.fuse <= 0) {
-        this._explode(pos.clone());
+        this._explode(pos.clone(), g.ownerTeam || 0);
         this.scene.remove(g.mesh);
         this.grenades.splice(i, 1);
       }
     }
   }
 
-  _explode(pos) {
+  _explode(pos, ownerTeam = 0) {
     const RAD = 6;
     const distP = Math.hypot(this.player.pos.x - pos.x, this.player.pos.y + 1 - pos.y, this.player.pos.z - pos.z);
     this.audio.explosion(distP);
@@ -1689,6 +1748,7 @@ export class Game {
     for (let i = 0; i < 3; i++) this.spawnSmoke(pos, new THREE.Vector3((Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2).normalize());
 
     for (const bot of this.bots) {
+      if (ownerTeam !== 0) continue; // enemy frags do not hurt enemy bots
       if (bot.dead) continue;
       if (bot.team === 0) continue; // player's frag does not hurt teammates
       const d = Math.hypot(bot.pos.x - pos.x, 1.0 - pos.y, bot.pos.z - pos.z);
@@ -2189,6 +2249,48 @@ export class Game {
     this.announceT = 2.1;
   }
 
+  /** Contextual villain taunt popup anchored over the bot. */
+  botTaunt(bot, kind = 'spot', force = false) {
+    if (!bot || !bot.villain || bot.team !== 1) return;
+    if (!force) {
+      if (this.state !== 'playing') return;
+      if (this._tauntCooldown > 0) return;
+      if (kind === 'hit' && Math.random() > 0.2) return;
+      if (kind === 'spot' && Math.random() > 0.4) return;
+    }
+    const lines = bot.villain.taunts || [];
+    if (!lines.length) return;
+    const line = TAGLINES[lines[Math.floor(Math.random() * lines.length)]];
+    this._tauntCooldown = force ? 1.2 : 2.6;
+    const layer = this.dom['taunt-layer'];
+    if (!layer) return;
+    const el = layer.querySelector('.taunt-pop') || layer;
+    if (this.camera) {
+      this.camera.updateMatrixWorld();
+      const p = this._v1.set(bot.pos.x, bot.jumpY ? 3.0 : 2.85, bot.pos.z).project(this.camera);
+      if (p.z > 1) return;
+      el.style.left = `${clamp((p.x * 0.5 + 0.5) * 100, 12, 88)}%`;
+      el.style.top = `${clamp((-p.y * 0.5 + 0.5) * 100, 10, 78)}%`;
+    }
+    el.innerHTML = `<span class="taunt-who" style="color:${bot.villain.color}">${bot.villain.emoji} ${escapeHtml(bot.villain.name)}</span><span class="taunt-line">“${escapeHtml(line)}”</span>`;
+    el.classList.add('show');
+    if (this._tauntTimer) clearTimeout(this._tauntTimer);
+    this._tauntTimer = setTimeout(() => { if (el) el.classList.remove('show'); }, 2600);
+    try { this.audio.uiHover(); } catch (e) { /* ignore */ }
+  }
+
+  /** Clutch moment banner with a Sigma line. */
+  showClutch(text, tag = 'CLUTCH') {
+    const el = this.dom['clutch-banner'];
+    if (!el) return;
+    if (this.dom['clutch-text']) this.dom['clutch-text'].textContent = `“${text}”`;
+    el.querySelector('.clutch-tag').textContent = tag;
+    el.classList.add('show');
+    if (this._clutchTimer) clearTimeout(this._clutchTimer);
+    this._clutchTimer = setTimeout(() => { if (el) el.classList.remove('show'); }, 2400);
+    try { this.audio.bassStinger(); } catch (e) { /* ignore */ }
+  }
+
   showJohnWick(text) {
     if (!this.cinemaQuotes) return;
     if (this._cinemaCooldown > 0) return;
@@ -2228,6 +2330,7 @@ export class Game {
 
   updateHud(dt) {
     if (this._cinemaCooldown > 0) this._cinemaCooldown = Math.max(0, this._cinemaCooldown - dt);
+    if (this._tauntCooldown > 0) this._tauntCooldown = Math.max(0, this._tauntCooldown - dt);
     const p = this.player;
     const mode = MODES[this.settings.mode];
     const d = this.dom;

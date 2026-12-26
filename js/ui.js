@@ -1,7 +1,8 @@
+import * as THREE from 'three';
 import { MODES, MODE_IDS } from './game.js';
 import { MAP_DEFS, MAP_IDS } from './maps.js';
 import { WEAPONS, SKINS, getSkin } from './weapons.js';
-import { DIFFICULTIES } from './ai.js';
+import { DIFFICULTIES, VILLAINS, VILLAIN_IDS, TAGLINES, Bot } from './ai.js';
 import { SWAS_MODES } from './swas.js';
 
 const PROFILE_KEY = 'vortexops.profile.v1';
@@ -29,7 +30,7 @@ const SIM_GLOBAL = [
 ];
 
 function loadProfile() {
-  const def = { points: 0, skins: ['standard'], skin: 'standard', primary: 'ar', secondary: 'pistol', name: 'PLAYER' };
+  const def = { points: 0, skins: ['standard'], skin: 'standard', primary: 'ar', secondary: 'pistol', name: 'PLAYER', motto: null, villain: 'anarchist' };
   try {
     const raw = localStorage.getItem(PROFILE_KEY);
     if (!raw) return def;
@@ -41,6 +42,8 @@ function loadProfile() {
       primary: PRIMARY_IDS.includes(p.primary) ? p.primary : 'ar',
       secondary: 'pistol',
       name: 'PLAYER',
+      motto: TAGLINES.includes(p.motto) ? p.motto : null,
+      villain: VILLAINS[p.villain] ? p.villain : 'anarchist',
     };
   } catch (err) {
     return def;
@@ -52,7 +55,7 @@ function saveProfile(profile) {
 }
 
 function loadSettings() {
-  const def = { swas: 'auto', sens: 1, volume: 0.42, server: 'eu' };
+  const def = { swas: 'auto', sens: 1, volume: 0.42, server: 'eu', muted: false };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return def;
@@ -62,6 +65,7 @@ function loadSettings() {
       sens: Number.isFinite(s.sens) ? Math.max(0.4, Math.min(2.2, s.sens)) : 1,
       volume: Number.isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.42,
       server: SERVER_NAMES[s.server] ? s.server : 'eu',
+      muted: !!s.muted,
     };
   } catch (err) {
     return def;
@@ -145,7 +149,9 @@ export function initPortal(game, audio) {
     difficulty: 'veteran',
     primary: profile.primary || 'ar',
     playerCount: 8,
+    villain: VILLAINS[profile.villain] ? profile.villain : 'anarchist',
   };
+  let holoApi = null;
 
   const yearEl = $('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
@@ -173,7 +179,8 @@ export function initPortal(game, audio) {
       nav.addEventListener('click', (e) => {
         const b = e.target.closest('[data-tab]');
         if (!b) return;
-        audio.uiClick();
+        audio.init();
+        audio.uiTab();
         setTab(b.dataset.tab);
       });
     }
@@ -185,6 +192,274 @@ export function initPortal(game, audio) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     }
+  }
+
+  // ---------------- tactical portal: hero rotator, villains, manifesto, holo, tilt, sound ----------------
+  function startTaglineRotator() {
+    const el = $('hero-tagline');
+    if (!el) return;
+    let idx = Math.floor(Math.random() * TAGLINES.length);
+    const paint = (withFade) => {
+      const line = `“${TAGLINES[idx]}”`;
+      if (!withFade) { el.textContent = line; return; }
+      el.classList.add('swap');
+      setTimeout(() => { el.textContent = line; el.classList.remove('swap'); }, 240);
+    };
+    paint(false);
+    idx = (idx + 1) % TAGLINES.length;
+    setInterval(() => {
+      if (document.hidden || currentTab !== 'play') return;
+      paint(true);
+      idx = (idx + 1) % TAGLINES.length;
+    }, 3600);
+  }
+
+  function updateCallingCard() {
+    const el = $('calling-card-text');
+    if (el) el.textContent = `“${profile.motto || TAGLINES[0]}”`;
+  }
+
+  function renderManifesto() {
+    const list = $('manifesto-list');
+    if (!list) return;
+    list.innerHTML = TAGLINES.map((line, i) => {
+      const pinned = profile.motto === line;
+      return `<div class="manifesto-row${pinned ? ' pinned' : ''}" data-motto="${i}">
+        <span class="m-num">${String(i + 1).padStart(2, '0')}</span>
+        <p>“${esc(line)}”</p>
+        <button type="button" class="m-pin">${pinned ? 'PINNED ✓' : 'PIN'}</button>
+      </div>`;
+    }).join('');
+  }
+
+  function bindManifesto() {
+    const openBtn = $('btn-manifesto');
+    const modal = $('manifesto-modal');
+    const list = $('manifesto-list');
+    if (openBtn && modal) {
+      openBtn.addEventListener('click', () => {
+        audio.init(); audio.uiClick();
+        renderManifesto();
+        modal.hidden = false;
+      });
+    }
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.hidden = true;
+        const close = e.target.closest('[data-close]');
+        if (close) { audio.uiClick(); modal.hidden = true; }
+      });
+    }
+    if (list) {
+      list.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-motto]');
+        if (!row) return;
+        const line = TAGLINES[Number(row.dataset.motto)];
+        if (!line) return;
+        profile.motto = profile.motto === line ? null : line;
+        saveProfile(profile);
+        audio.init(); audio.pickup();
+        renderManifesto();
+        updateCallingCard();
+        showToast(profile.motto ? 'Calling Card motto pinned.' : 'Motto unpinned — default card restored.');
+      });
+    }
+  }
+
+  function renderVillains() {
+    const wrap = $('villain-select');
+    if (wrap) {
+      wrap.innerHTML = VILLAIN_IDS.map((id) => {
+        const v = VILLAINS[id];
+        return `<button type="button" class="villain-pill${sel.villain === id ? ' active' : ''}" data-villain="${id}" style="--vc:${v.color}" title="${esc(v.title)}"><span>${v.emoji}</span><b>${esc(v.short)}</b></button>`;
+      }).join('');
+    }
+    const v = VILLAINS[sel.villain];
+    const holoName = $('holo-name');
+    if (holoName) holoName.textContent = `${v.emoji} ${v.name}`;
+    const heroV = $('hero-villain');
+    if (heroV) heroV.textContent = `${v.emoji} ${v.name} — ${v.title}`;
+    const holoWeapon = $('holo-weapon');
+    if (holoWeapon) holoWeapon.textContent = `${WEAPONS[sel.primary] ? WEAPONS[sel.primary].name : 'VK-7 Assault Rifle'} + MK-II Pistol`;
+    if (holoApi) holoApi.rebuild();
+  }
+
+  function bindVillainSelect() {
+    const wrap = $('villain-select');
+    if (!wrap) return;
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-villain]');
+      if (!b) return;
+      sel.villain = b.dataset.villain;
+      profile.villain = sel.villain;
+      saveProfile(profile);
+      audio.init(); audio.uiClick();
+      renderVillains();
+      applySettings();
+    });
+  }
+
+  function initHoloPreview() {
+    const canvas = $('archetype-preview');
+    if (!canvas) return;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+    } catch (err) {
+      const wrap = $('holo-wrap');
+      if (wrap) wrap.classList.add('holo-fallback');
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, 1.4, 0.1, 30);
+    camera.position.set(0, 1.58, 5.4);
+    camera.lookAt(0, 1.3, 0);
+
+    scene.add(new THREE.HemisphereLight(0xdaf2ff, 0x1c1a12, 1.2));
+    const key = new THREE.DirectionalLight(0xffe4ad, 2.3);
+    key.position.set(3.2, 5, 4.2);
+    scene.add(key);
+    const rim = new THREE.PointLight(0xb6ff3c, 16, 16, 2);
+    rim.position.set(-3.2, 2.6, -2.6);
+    scene.add(rim);
+    const fill = new THREE.PointLight(0xffd257, 9, 14, 2);
+    fill.position.set(2.8, 0.9, 2.6);
+    scene.add(fill);
+
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(1.15, 40),
+      new THREE.MeshBasicMaterial({ color: 0xb6ff3c, transparent: true, opacity: 0.16, depthWrite: false })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0.012;
+    scene.add(floor);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.2, 1.27, 48),
+      new THREE.MeshBasicMaterial({ color: 0xb6ff3c, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.014;
+    scene.add(ring);
+
+    let bot = null;
+    let drag = false;
+    let lastX = 0;
+    let autoSpin = true;
+    let lastT = performance.now();
+    let lastW = 0;
+    let lastH = 0;
+
+    function resize() {
+      const w = Math.max(120, canvas.clientWidth || 260);
+      const h = Math.max(120, canvas.clientHeight || 190);
+      if (w === lastW && h === lastH) return;
+      lastW = w; lastH = h;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+
+    function rebuild() {
+      if (bot) {
+        scene.remove(bot.mesh);
+        bot.dispose();
+        bot = null;
+      }
+      const v = VILLAINS[sel.villain] || VILLAINS.anarchist;
+      bot = new Bot(0, v.name, DIFFICULTIES.veteran, scene, 1, sel.villain);
+      bot.spawn(new THREE.Vector3(0, 0, 0));
+      bot.mesh.visible = true;
+      bot.mesh.rotation.y = 0.35;
+      if (bot.plate) {
+        bot.plate.spr.scale.set(2.0, 0.5, 1);
+        bot.plate.spr.position.y = 2.28;
+      }
+      rim.color.setHex(v.ui);
+      ring.material.color.setHex(v.ui);
+      floor.material.color.setHex(v.ui);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      drag = true; autoSpin = false; lastX = e.clientX;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag || !bot) return;
+      bot.mesh.rotation.y += (e.clientX - lastX) * 0.013;
+      lastX = e.clientX;
+    });
+    const endDrag = () => { drag = false; setTimeout(() => { autoSpin = true; }, 1400); };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    window.addEventListener('resize', resize);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(canvas);
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
+      lastT = now;
+      if (currentTab === 'play' && !document.hidden && bot) {
+        resize();
+        const t = now / 1000;
+        if (autoSpin && !drag) bot.mesh.rotation.y += dt * 0.72;
+        const r = bot.rig;
+        r.body.position.y = Math.sin(t * 2.1) * 0.022;
+        r.head.rotation.y = Math.sin(t * 0.9) * 0.16;
+        r.armL.rotation.x = -0.9 + Math.sin(t * 1.5) * 0.05;
+        r.gunG.position.z = 0.34 + Math.max(0, Math.sin(t * 0.8)) * 0.05;
+        ring.rotation.z = t * 0.25;
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    holoApi = { rebuild, resize };
+    rebuild();
+    resize();
+    requestAnimationFrame(frame);
+  }
+
+  function setupTilt() {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+    const reset = (card) => { if (card) { card.style.transform = ''; card.classList.remove('tilting'); } };
+    document.addEventListener('pointermove', (e) => {
+      const card = e.target.closest && e.target.closest('.tilt');
+      if (!card) return;
+      if (e.pointerType === 'touch') return;
+      const r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      card.classList.add('tilting');
+      card.style.transform = `perspective(900px) rotateX(${(-py * 7).toFixed(2)}deg) rotateY(${(px * 9).toFixed(2)}deg) translateY(-2px)`;
+      card.style.setProperty('--mx', `${((px + 0.5) * 100).toFixed(1)}%`);
+      card.style.setProperty('--my', `${((py + 0.5) * 100).toFixed(1)}%`);
+    });
+    document.addEventListener('pointerout', (e) => {
+      const card = e.target.closest && e.target.closest('.tilt');
+      if (!card) return;
+      if (e.relatedTarget && card.contains(e.relatedTarget)) return;
+      reset(card);
+    });
+  }
+
+  function bindUiSounds() {
+    let lastHover = 0;
+    document.addEventListener('pointerdown', () => { audio.init(); audio.resume(); }, { once: true, passive: true });
+    document.addEventListener('mouseover', (e) => {
+      const el = e.target.closest && e.target.closest('button, .mode-card, .pill, .ql-btn');
+      if (!el || el.disabled) return;
+      if (e.relatedTarget && el.contains(e.relatedTarget)) return;
+      const now = performance.now();
+      if (now - lastHover < 70) return;
+      lastHover = now;
+      audio.uiHover();
+    });
   }
 
   // ---------------- sidebar: quick loadout + server + rating ----------------
@@ -210,6 +485,7 @@ export function initPortal(game, audio) {
       renderQuickLoadout();
       renderLoadout();
       renderStart();
+      renderVillains();
     });
   }
 
@@ -292,6 +568,7 @@ export function initPortal(game, audio) {
     game.settings.sensitivity = settings.sens;
     game.settings.serverRegion = settings.server;
     game.settings.playerCount = sel.playerCount || 8;
+    game.settings.featuredVillain = sel.villain;
     game.settings.allGuns = !!cheats.allGuns;
     game.settings.godMode = !!cheats.godMode;
     game.godMode = !!cheats.godMode;
@@ -351,7 +628,7 @@ export function initPortal(game, audio) {
     wrap.innerHTML = MODE_IDS.map((id) => {
       const m = MODES[id];
       return `
-        <button type="button" class="mode-card${sel.mode === id ? ' active' : ''}" data-mode="${id}">
+        <button type="button" class="mode-card tilt${sel.mode === id ? ' active' : ''}" data-mode="${id}">
           <span class="mode-top"><h3>${esc(m.name)}</h3><span class="mode-badge">${esc(m.badge)}</span></span>
           <p>${esc(m.desc)}</p>
           <span class="mode-foot">${esc(m.foot)}</span>
@@ -379,7 +656,7 @@ export function initPortal(game, audio) {
     wrap.innerHTML = MAP_IDS.map((id) => {
       const m = MAP_DEFS[id];
       return `
-        <button type="button" class="mode-card map-card${sel.map === id ? ' active' : ''}" data-map="${id}" style="--map-accent:${m.accent}">
+        <button type="button" class="mode-card map-card tilt${sel.map === id ? ' active' : ''}" data-map="${id}" style="--map-accent:${m.accent}">
           <span class="mode-top"><h3>${esc(m.name)}</h3><span class="mode-badge">${esc(m.tag)}</span></span>
           <p>${esc(m.desc)}</p>
           <span class="mode-pick">▶ PREVIEWING</span>
@@ -453,6 +730,7 @@ export function initPortal(game, audio) {
         audio.uiClick();
         renderLoadout();
         renderStart();
+        renderVillains();
         applySettings();
       });
     }
@@ -469,6 +747,7 @@ export function initPortal(game, audio) {
         audio.uiClick();
         renderLoadout();
         renderStart();
+        renderVillains();
         applySettings();
       });
     }
@@ -747,25 +1026,34 @@ export function initPortal(game, audio) {
     }
 
     const btnMute = $('btn-mute');
+    const btnSound = $('btn-sound');
     const btnFs = $('btn-fs');
     const btnPauseFs = $('btn-pause-fs');
     const btnCinema = $('btn-cinema');
     const setMuteUi = () => {
-      if (!btnMute) return;
       const on = !audio.muted;
-      btnMute.textContent = `AUDIO: ${on ? 'ON' : 'OFF'}`;
-      btnMute.classList.toggle('on', on);
+      if (btnMute) {
+        btnMute.textContent = `AUDIO: ${on ? 'ON' : 'OFF'}`;
+        btnMute.classList.toggle('on', on);
+      }
+      if (btnSound) {
+        btnSound.textContent = on ? '🔊 SOUND: ON' : '🔇 SOUND: OFF';
+        btnSound.classList.toggle('on', on);
+        btnSound.setAttribute('aria-pressed', String(!on));
+      }
     };
-    if (btnMute) {
-      btnMute.addEventListener('click', () => {
-        audio.init();
-        audio.resume();
-        audio.setMuted(!audio.muted);
-        setMuteUi();
-        audio.uiClick();
-      });
+    const toggleMute = () => {
+      audio.init();
+      audio.resume();
+      audio.setMuted(!audio.muted);
+      settings.muted = audio.muted;
+      saveSettings(settings);
       setMuteUi();
-    }
+      audio.uiClick();
+    };
+    if (btnMute) btnMute.addEventListener('click', toggleMute);
+    if (btnSound) btnSound.addEventListener('click', toggleMute);
+    setMuteUi();
 
     const vp = $('viewport');
     // cinema quotes toggle
@@ -906,6 +1194,8 @@ export function initPortal(game, audio) {
       title.textContent = result.victory ? 'VICTORY' : 'TIME UP';
       title.className = result.victory ? 'win' : 'loss';
     }
+    const endTag = $('end-tagline');
+    if (endTag) endTag.textContent = `“${profile.motto || result.tagline || TAGLINES[0]}”`;
     const mm = Math.floor(result.time / 60);
     const ss = result.time % 60;
     if (stats) {
@@ -963,6 +1253,7 @@ export function initPortal(game, audio) {
     skinCol.appendChild(msg);
   }
 
+  audio.setMuted(!!settings.muted);
   bindTabs();
   bindStart();
   bindModeCards();
@@ -976,6 +1267,14 @@ export function initPortal(game, audio) {
   bindCheat();
   bindFlow();
   bindLiveBadge();
+  bindManifesto();
+  bindVillainSelect();
+  startTaglineRotator();
+  updateCallingCard();
+  bindUiSounds();
+  setupTilt();
+  initHoloPreview();
+  renderVillains();
 
   renderServer();
   renderQuickLoadout();

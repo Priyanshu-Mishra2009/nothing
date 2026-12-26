@@ -257,4 +257,25 @@ export class AudioFX {
   uiClick() {
     this._tone('square', 820, 620, 0.025, 0.04, 0);
   }
+
+  // ---------- Tactical portal UI ----------
+  uiHover() {
+    if (!this.ctx) return;
+    this._tone('sine', 1320, 1680, 0.03, 0.022, 0);
+    this._noise(0.025, 0.02, 'highpass', 4800, 3600, 0, 1);
+  }
+
+  uiTab() {
+    if (!this.ctx) return;
+    this._noise(0.16, 0.11, 'bandpass', 520, 2600, 0, 0.9);
+    this._tone('triangle', 520, 1040, 0.11, 0.05, 0);
+  }
+
+  uiDeploy() {
+    if (!this.ctx) return;
+    this._tone('sawtooth', 130, 34, 0.65, 0.26, 0);
+    this._tone('sine', 72, 28, 0.8, 0.3, 0.03);
+    this._noise(0.5, 0.16, 'lowpass', 900, 70, 0, 0.8);
+    this._tone('triangle', 880, 1320, 0.09, 0.06, 0.18);
+  }
 }
