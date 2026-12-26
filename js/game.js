@@ -212,6 +212,7 @@ export class Game {
     this.shells = [];
     this.smoke = [];
     this.sparks = [];
+    this.ambientDust = null;
 
     // match stats
     this.kills = 0;
@@ -802,6 +803,12 @@ export class Game {
     }
     const def = MAP_DEFS[mapId] || MAP_DEFS.complex;
     this.world = buildWorld(def, this.scene, this.renderer);
+    const fog = def.fog;
+    if (Array.isArray(fog)) {
+      if (def.fogDensity) this.scene.fog = new THREE.FogExp2(fog[0], def.fogDensity);
+      else this.scene.fog = new THREE.Fog(fog[0], fog[1], fog[2]);
+    }
+    this.createAmbientDust(def);
     const l = def.light;
     this.hemi.color.setHex(l.hemi);
     this.hemi.groundColor.setHex(l.ground);
@@ -813,6 +820,63 @@ export class Game {
     this.sun.target.position.set(0, 0, 0);
     this.sun.target.updateMatrixWorld();
     if (this.swasCfg && this.world.setPuddleIntensity) this.world.setPuddleIntensity(this.swasCfg.puddles);
+  }
+
+  createAmbientDust(def) {
+    this.disposeAmbientDust();
+    if (!def || (def.id !== 'bhu' && def.id !== 'ghats')) return;
+    const count = def.id === 'ghats' ? 260 : 180;
+    const pos = new Float32Array(count * 3);
+    const vel = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (Math.random() * 2 - 1) * 29;
+      pos[i * 3 + 1] = 0.7 + Math.random() * 7.2;
+      pos[i * 3 + 2] = (Math.random() * 2 - 1) * 29;
+      vel[i * 3] = (Math.random() - 0.5) * 0.42;
+      vel[i * 3 + 1] = (Math.random() - 0.5) * 0.16;
+      vel[i * 3 + 2] = (Math.random() - 0.5) * 0.42;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: def.id === 'ghats' ? 0xe0b06a : 0xd8b07a,
+      size: def.id === 'ghats' ? 0.075 : 0.06,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const points = new THREE.Points(geo, mat);
+    this.scene.add(points);
+    this.ambientDust = { points, pos, vel, count, mat };
+  }
+
+  disposeAmbientDust() {
+    if (!this.ambientDust) return;
+    const d = this.ambientDust;
+    this.scene.remove(d.points);
+    d.points.geometry.dispose();
+    d.mat.dispose();
+    this.ambientDust = null;
+  }
+
+  updateAmbientDust(dt) {
+    const d = this.ambientDust;
+    if (!d) return;
+    const gust = Math.sin(this.time * 0.45) * 0.18;
+    for (let i = 0; i < d.count; i++) {
+      const ix = i * 3;
+      d.pos[ix] += (d.vel[ix] + gust * 0.12) * dt;
+      d.pos[ix + 1] += d.vel[ix + 1] * dt;
+      d.pos[ix + 2] += (d.vel[ix + 2] + gust * 0.08) * dt;
+      if (d.pos[ix] > 29.5) d.pos[ix] = -29.5;
+      if (d.pos[ix] < -29.5) d.pos[ix] = 29.5;
+      if (d.pos[ix + 2] > 29.5) d.pos[ix + 2] = -29.5;
+      if (d.pos[ix + 2] < -29.5) d.pos[ix + 2] = 29.5;
+      if (d.pos[ix + 1] > 8.2) d.pos[ix + 1] = 0.7;
+      if (d.pos[ix + 1] < 0.7) d.pos[ix + 1] = 8.2;
+    }
+    d.points.geometry.attributes.position.needsUpdate = true;
   }
 
   /** Hot-swap the primary weapon quickly (sidebar quick loadout). */
@@ -2032,14 +2096,16 @@ export class Game {
 
   spawnSmoke(pos, fwd) {
     const budget = this.swasCfg ? this.swasCfg.particles : 1;
-    if (Math.random() > 0.35 + budget * 0.65) return;
+    const varanasi = this.world?.def?.id === 'bhu' || this.world?.def?.id === 'ghats';
+    const chance = varanasi ? 0.58 + budget * 0.42 : 0.35 + budget * 0.65;
+    if (Math.random() > chance) return;
     const s = this.smoke.find((x) => x.life <= 0);
     if (!s) return;
     s.life = s.maxLife;
     s.sprite.visible = true;
     s.sprite.position.copy(pos).addScaledVector(fwd, 0.12);
-    s.mat.opacity = 0.32;
-    s.mat.color.setHex(0xb8bcc4);
+    s.mat.opacity = varanasi ? 0.42 : 0.32;
+    s.mat.color.setHex(varanasi ? 0xd9c4a0 : 0xb8bcc4);
     s.sprite.scale.setScalar(0.1);
     s.vel.copy(fwd).multiplyScalar(0.9 + Math.random() * 0.7);
     s.vel.y += 0.55 + Math.random() * 0.4;
@@ -2299,6 +2365,7 @@ export class Game {
     }
 
     this.updateViewModel(dt);
+    this.updateAmbientDust(dt);
     this.updateHud(dt);
   }
 
