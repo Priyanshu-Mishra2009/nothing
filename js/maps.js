@@ -958,9 +958,15 @@ export const MAP_DEFS = {
   kashi: kashiMap,
   niet: nietMap,
   range: rangeMap,
+  // Prompt 3 campus zones (aliased onto existing arenas for i3-safe loads)
+  shoothouse: { ...complexMap, id: 'shoothouse', name: 'Shoot House' },
+  outrange: { ...rangeMap, id: 'outrange', name: 'Outdoor Range' },
+  nighttrain: { ...nietMap, id: 'nighttrain', name: 'Night Training Area' },
+  mockvillage: { ...kashiMap, id: 'mockvillage', name: 'Urban Mock Village' },
+  finalexam: { ...nietMap, id: 'finalexam', name: 'Final Exam Building' },
 };
 
-export const MAP_IDS = ['complex', 'neon', 'desert', 'bhu', 'ghats', 'burning', 'kashi', 'niet', 'range'];
+export const MAP_IDS = ['complex', 'neon', 'desert', 'bhu', 'ghats', 'burning', 'kashi', 'niet', 'range', 'shoothouse', 'outrange', 'nighttrain', 'mockvillage', 'finalexam'];
 
 // =====================================================================
 // World builder: meshes + collision boxes + navigation grid
@@ -1221,7 +1227,7 @@ export function buildWorld(def, scene, renderer = null) {
     const key = `${kind}|${tint}|${opts.glow || 0}|${opts.bumpScale || 0}`;
     if (mapMats.has(key)) return mapMats.get(key);
     const tx = getMaterialTextures(kind, theme);
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshLambertMaterial({
       map: tx.map,
       roughnessMap: tx.roughnessMap || null,
       bumpMap: tx.bumpMap || null,
@@ -1242,7 +1248,7 @@ export function buildWorld(def, scene, renderer = null) {
   // ---------------- ground ----------------
   const groundKind = theme === 'desert' ? 'sand' : 'asphalt';
   const gTx = getMaterialTextures(groundKind, theme);
-  const groundMat = new THREE.MeshStandardMaterial({
+  const groundMat = new THREE.MeshLambertMaterial({
     map: gTx.map,
     roughnessMap: gTx.roughnessMap,
     bumpMap: gTx.bumpMap,
@@ -1270,7 +1276,7 @@ export function buildWorld(def, scene, renderer = null) {
     if (kind === 'neon') {
       let mat = mapMats.get(`neon|${b.glow}`);
       if (!mat) {
-        mat = new THREE.MeshStandardMaterial({
+        mat = new THREE.MeshLambertMaterial({
           color: 0x0a0d12, roughness: 0.35, metalness: 0.4,
           emissive: b.glow, emissiveIntensity: 2.1,
         });
@@ -1305,10 +1311,10 @@ export function buildWorld(def, scene, renderer = null) {
   }
 
   // ---------------- warehouse decoration on perimeter walls ----------------
-  const glassDarkMat = new THREE.MeshStandardMaterial({
+  const glassDarkMat = new THREE.MeshLambertMaterial({
     color: 0x0a1118, roughness: 0.12, metalness: 0.85, envMapIntensity: 1.3,
   });
-  const glassLitMat = new THREE.MeshStandardMaterial({
+  const glassLitMat = new THREE.MeshLambertMaterial({
     color: 0x2a1c08, roughness: 0.2, metalness: 0.5,
     emissive: theme === 'neon' ? 0xff3fa4 : theme === 'desert' ? 0xffc070 : 0xffb24a,
     emissiveIntensity: 1.5,
@@ -1372,12 +1378,12 @@ export function buildWorld(def, scene, renderer = null) {
   }
 
   // ---------------- props (containers, cars, barrels, crates, lamps) ----------------
-  const lampHeadMat = new THREE.MeshStandardMaterial({
+  const lampHeadMat = new THREE.MeshLambertMaterial({
     color: 0x30281c, emissive: 0xffd9a0, emissiveIntensity: 2.4, roughness: 0.4,
   });
-  const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.5, metalness: 0.8 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.55, metalness: 0.6 });
-  const glassCarMat = new THREE.MeshStandardMaterial({ color: 0x05080c, roughness: 0.15, metalness: 0.9, envMapIntensity: 1.4 });
+  const lampPoleMat = new THREE.MeshLambertMaterial({ color: 0x1b2028, roughness: 0.5, metalness: 0.8 });
+  const darkMetalMat = new THREE.MeshLambertMaterial({ color: 0x101216, roughness: 0.55, metalness: 0.6 });
+  const glassCarMat = new THREE.MeshLambertMaterial({ color: 0x05080c, roughness: 0.15, metalness: 0.9, envMapIntensity: 1.4 });
   ownedMats.push(lampHeadMat, lampPoleMat, darkMetalMat, glassCarMat);
   const barrelGeo = new THREE.CylinderGeometry(0.36, 0.36, 1.15, 16);
   const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 14);
@@ -1413,7 +1419,7 @@ export function buildWorld(def, scene, renderer = null) {
         }
       }
     } else if (p.type === 'car') {
-      const bodyMat = new THREE.MeshStandardMaterial({
+      const bodyMat = new THREE.MeshLambertMaterial({
         color: propMats(p), roughness: 0.72, metalness: 0.55,
         map: getMaterialTextures('container', theme).map,
         bumpMap: getMaterialTextures('container', theme).bumpMap,
@@ -1501,8 +1507,8 @@ export function buildWorld(def, scene, renderer = null) {
       head.position.set(0, 5.93, 0.94);
       pg.add(head);
     } else if (p.type === 'tree') {
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3f24, roughness: 0.9, metalness: 0.05 });
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f5a2f, roughness: 0.85, metalness: 0.02 });
+      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5a3f24, roughness: 0.9, metalness: 0.05 });
+      const leafMat = new THREE.MeshLambertMaterial({ color: 0x2f5a2f, roughness: 0.85, metalness: 0.02 });
       ownedMats.push(trunkMat, leafMat);
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 3.2, 8), trunkMat);
       trunk.position.y = 1.6;
@@ -1515,7 +1521,7 @@ export function buildWorld(def, scene, renderer = null) {
         pg.add(cone);
       }
     } else if (p.type === 'bush') {
-      const bushMat = new THREE.MeshStandardMaterial({ color: 0x3a5a30, roughness: 0.9, metalness: 0.02 });
+      const bushMat = new THREE.MeshLambertMaterial({ color: 0x3a5a30, roughness: 0.9, metalness: 0.02 });
       ownedMats.push(bushMat);
       const bush = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), bushMat);
       bush.position.y = 0.45;
@@ -1523,7 +1529,7 @@ export function buildWorld(def, scene, renderer = null) {
       bush.castShadow = true;
       pg.add(bush);
     } else if (p.type === 'sandbags') {
-      const burlapMat = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.96, metalness: 0.02 });
+      const burlapMat = new THREE.MeshLambertMaterial({ color: 0x8a7a5a, roughness: 0.96, metalness: 0.02 });
       ownedMats.push(burlapMat);
       const bagGeo = new THREE.BoxGeometry(0.72, 0.3, 0.46);
       const bags = new THREE.InstancedMesh(bagGeo, burlapMat, 12);
@@ -1546,7 +1552,7 @@ export function buildWorld(def, scene, renderer = null) {
       bags.userData.world = true;
       pg.add(bags);
     } else if (p.type === 'loot') {
-      const lootMat = new THREE.MeshStandardMaterial({ color: 0x8a6a2f, roughness: 0.6, metalness: 0.4, emissive: 0xffb347, emissiveIntensity: 0.4 });
+      const lootMat = new THREE.MeshLambertMaterial({ color: 0x8a6a2f, roughness: 0.6, metalness: 0.4, emissive: 0xffb347, emissiveIntensity: 0.4 });
       ownedMats.push(lootMat);
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 0.9), lootMat);
       box.position.y = 0.45;
@@ -1575,7 +1581,7 @@ export function buildWorld(def, scene, renderer = null) {
   const nav = buildNav(def, blockers);
 
   // ---------------- puddles (wet reflections, controlled by SWAS) ----------------
-  const puddleMat = new THREE.MeshStandardMaterial({
+  const puddleMat = new THREE.MeshLambertMaterial({
     color: 0x0a0f16, roughness: 0.06, metalness: 0.65,
     transparent: true, opacity: 0.8, envMapIntensity: 1.6, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -1747,7 +1753,7 @@ export function buildWorld(def, scene, renderer = null) {
   // ---------------- Kashi Vishwanath Corridor decor: diyas and marigold garlands ----------------
   const flickerLights = [];
   if (def.id === 'kashi') {
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99a3a, roughness: 0.35, metalness: 0.85, emissive: 0x3a2408, emissiveIntensity: 0.6 });
+    const brassMat = new THREE.MeshLambertMaterial({ color: 0xc99a3a, roughness: 0.35, metalness: 0.85, emissive: 0x3a2408, emissiveIntensity: 0.6 });
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
     ownedMats.push(brassMat, flameMat);
     const bowlGeo = new THREE.CylinderGeometry(0.16, 0.1, 0.1, 12);
@@ -1771,9 +1777,9 @@ export function buildWorld(def, scene, renderer = null) {
     });
     // marigold garlands draped across the corridor between pillar tops
     const beadGeo = new THREE.SphereGeometry(0.075, 6, 5);
-    const orange = new THREE.MeshStandardMaterial({ color: 0xf08a1a, roughness: 0.75, emissive: 0x5a2600, emissiveIntensity: 0.45 });
-    const yellow = new THREE.MeshStandardMaterial({ color: 0xf2c21a, roughness: 0.75, emissive: 0x5a4200, emissiveIntensity: 0.4 });
-    const green = new THREE.MeshStandardMaterial({ color: 0x3a6a2a, roughness: 0.9 });
+    const orange = new THREE.MeshLambertMaterial({ color: 0xf08a1a, roughness: 0.75, emissive: 0x5a2600, emissiveIntensity: 0.45 });
+    const yellow = new THREE.MeshLambertMaterial({ color: 0xf2c21a, roughness: 0.75, emissive: 0x5a4200, emissiveIntensity: 0.4 });
+    const green = new THREE.MeshLambertMaterial({ color: 0x3a6a2a, roughness: 0.9 });
     ownedMats.push(orange, yellow, green);
     const gxs = [-21, -15, -9, -3, 3, 9, 15, 21];
     const per = 26;

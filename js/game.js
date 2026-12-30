@@ -77,8 +77,8 @@ export class Game {
     this.audio = audio || new AudioFX();
     this.dom = {};
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -170,6 +170,7 @@ export class Game {
     this.onStateChange = null;
     this.onEnd = null;
     this.onKill = null;
+    this.campaign = this._loadCampaign();
     this.adActive = false;
     this._adPrevMuted = false;
     this._matchCount = 0;
@@ -245,12 +246,24 @@ export class Game {
     this.tracerPool = [];
     this.impactPool = [];
     this.grenadeGeo = new THREE.SphereGeometry(0.12, 12, 10);
-    this.grenadeMat = new THREE.MeshStandardMaterial({ color: 0x2f3a2f, roughness: 0.5, metalness: 0.4, emissive: 0x3a1500, emissiveIntensity: 0.6 });
+    this.grenadeMat = new THREE.MeshLambertMaterial({ color: 0x2f3a2f, roughness: 0.5, metalness: 0.4, emissive: 0x3a1500, emissiveIntensity: 0.6 });
     this._v1 = new THREE.Vector3();
     this._v2 = new THREE.Vector3();
     this._v3 = new THREE.Vector3();
 
     this._cacheDom();
+    this.photoMode = false;
+    const __params = (typeof window !== 'undefined' && window.location) ? new URLSearchParams(window.location.search) : null;
+    this.perfDebug = !!( __params && __params.get('perf') === '1');
+    if (this.perfDebug && typeof document !== 'undefined') {
+      const el = document.createElement('div');
+      el.id = 'perf-debug';
+      el.style.cssText = 'position:fixed;top:8px;right:8px;z-index:9999;background:rgba(0,0,0,0.72);color:#7cff9a;font:12px/1.4 monospace;padding:6px 10px;border-radius:6px;pointer-events:none;white-space:pre;';
+      document.body.appendChild(el);
+      this.perfDebugEl = el;
+    } else {
+      this.perfDebugEl = null;
+    }
     this._bind();
     this._bindMobile();
     this._initParticles();
@@ -348,8 +361,9 @@ export class Game {
   _applySwas(cfg) {
     this.swasCfg = cfg;
     if (!cfg) return;
-    this.renderer.setPixelRatio(cfg.pixelRatio);
+    this.renderer.setPixelRatio(Math.min(cfg.pixelRatio, 1.0));
     this.sun.castShadow = !!cfg.shadows;
+    this.renderer.shadowMap.enabled = !!cfg.shadows;
     if (this.sun.shadow.mapSize.x !== cfg.shadowSize) {
       this.sun.shadow.mapSize.set(cfg.shadowSize, cfg.shadowSize);
       if (this.sun.shadow.map) {
@@ -368,7 +382,11 @@ export class Game {
     if (this.post) {
       this.post.bloom.strength = cfg.bloomStrength || 0.3;
       this.post.bloom.enabled = cfg.bloom !== false;
-      this.post.composer.setPixelRatio(cfg.pixelRatio);
+      this.post.composer.enabled = !!cfg.post;
+      if (this.post.chroma) this.post.chroma.enabled = !!cfg.post;
+      if (this.post.fxaa) this.post.fxaa.enabled = !!cfg.post;
+      if (this.post.vignette) this.post.vignette.enabled = !!cfg.post;
+      this.post.composer.setPixelRatio(Math.min(cfg.pixelRatio, 1.0));
       this.post.composer.setSize(this._vpW || 1280, this._vpH || 720);
     }
     this._resize();
@@ -384,7 +402,7 @@ export class Game {
       this.smoke.push({ sprite: sp, mat, life: 0, maxLife: 0.85, vel: new THREE.Vector3(), grow: 1.5 });
     }
     const shellGeo = new THREE.BoxGeometry(0.014, 0.014, 0.034);
-    const shellMat = new THREE.MeshStandardMaterial({ color: 0xd9a83a, roughness: 0.3, metalness: 0.9, emissive: 0x2a1a00, emissiveIntensity: 0.35 });
+    const shellMat = new THREE.MeshLambertMaterial({ color: 0xd9a83a, roughness: 0.3, metalness: 0.9, emissive: 0x2a1a00, emissiveIntensity: 0.35 });
     for (let i = 0; i < 18; i++) {
       const m = new THREE.Mesh(shellGeo, shellMat);
       m.visible = false;
@@ -650,6 +668,12 @@ export class Game {
       this.setAnnounce(this.thirdPerson ? 'THIRD PERSON' : 'FIRST PERSON', this.thirdPerson ? 'Over-the-shoulder camera' : 'Standard FPS camera');
       return;
     }
+    if (e.code === 'KeyP') {
+      this.photoMode = !this.photoMode;
+      if (this.dom.hud) this.dom.hud.style.display = this.photoMode ? 'none' : '';
+      this.setAnnounce(this.photoMode ? 'PHOTO MODE' : 'GAME MODE', this.photoMode ? 'HUD hidden' : 'HUD restored');
+      return;
+    }
     if (e.code === 'Digit1') this.equipSlot('primary');
     else if (e.code === 'Digit2') this.equipSlot('secondary');
     else if (e.code === 'Digit3') this.equipSlot('special');
@@ -802,6 +826,33 @@ export class Game {
     this.cleanupMatch();
     this.setState('menu');
     this.setPreview(this.settings.map);
+  }
+
+  _loadCampaign() {
+    try {
+      const raw = localStorage.getItem('vortex_campaign_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version === 1) return parsed;
+      }
+    } catch (e) { /* ignore */ }
+    return { version: 1, chapters: {}, completed: false, lastMission: 0, unlockedAt: null };
+  }
+
+  _saveCampaign() {
+    try { localStorage.setItem('vortex_campaign_v1', JSON.stringify(this.campaign)); } catch (e) { /* ignore */ }
+    try { if (this.cg && typeof this.cg.save === 'function') this.cg.save('campaign', this.campaign); } catch (e) { /* ignore */ }
+  }
+
+  startCampaignMission(n) {
+    const missionMaps = ['outrange', 'shoothouse', 'nighttrain', 'mockvillage', 'finalexam'];
+    const id = missionMaps[(n - 1) % missionMaps.length] || 'complex';
+    this.settings.map = id;
+    this.loadMap(id);
+    if (!this.campaign.chapters[n]) this.campaign.chapters[n] = { completed: false };
+    this.campaign.lastMission = n;
+    this._saveCampaign();
+    return id;
   }
 
   setPreview(mapId) {
@@ -2061,8 +2112,8 @@ export class Game {
   _makePickup(type, x, y, z, startTimer = 0) {
     const g = new THREE.Group();
     if (type === 'health') {
-      const m = new THREE.MeshStandardMaterial({ color: 0x2bd66b, emissive: 0x1c9a48, emissiveIntensity: 0.9, roughness: 0.4 });
-      const m2 = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.3 });
+      const m = new THREE.MeshLambertMaterial({ color: 0x2bd66b, emissive: 0x1c9a48, emissiveIntensity: 0.9, roughness: 0.4 });
+      const m2 = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.3 });
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), m);
       b.rotation.set(0.3, 0.5, 0.2);
       g.add(b);
@@ -2070,22 +2121,22 @@ export class Game {
       const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.12), m2);
       g.add(c1, c2);
     } else if (type === 'ammo') {
-      const m = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xa0681a, emissiveIntensity: 0.8, roughness: 0.45 });
-      const m2 = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.6, metalness: 0.5 });
+      const m = new THREE.MeshLambertMaterial({ color: 0xffb347, emissive: 0xa0681a, emissiveIntensity: 0.8, roughness: 0.45 });
+      const m2 = new THREE.MeshLambertMaterial({ color: 0x2a2f38, roughness: 0.6, metalness: 0.5 });
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.3), m);
       const lid = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.32), m2);
       lid.position.y = 0.17;
       g.add(b, lid);
     } else if (type === 'armor') {
-      const m = new THREE.MeshStandardMaterial({ color: 0x4db8ff, emissive: 0x1a6fa8, emissiveIntensity: 1.2, roughness: 0.3, metalness: 0.5 });
-      const m2 = new THREE.MeshStandardMaterial({ color: 0xdfe9f5, emissive: 0x7fb8e0, emissiveIntensity: 0.5, roughness: 0.3 });
+      const m = new THREE.MeshLambertMaterial({ color: 0x4db8ff, emissive: 0x1a6fa8, emissiveIntensity: 1.2, roughness: 0.3, metalness: 0.5 });
+      const m2 = new THREE.MeshLambertMaterial({ color: 0xdfe9f5, emissive: 0x7fb8e0, emissiveIntensity: 0.5, roughness: 0.3 });
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.12, 8), m);
       plate.rotation.x = Math.PI / 2;
       const core = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.08), m2);
       g.add(plate, core);
     } else {
-      const m = new THREE.MeshStandardMaterial({ color: 0xffc63a, emissive: 0x9a6a00, emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.9 });
-      const m2 = new THREE.MeshStandardMaterial({ color: 0x6e5a22, roughness: 0.5, metalness: 0.6 });
+      const m = new THREE.MeshLambertMaterial({ color: 0xffc63a, emissive: 0x9a6a00, emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.9 });
+      const m2 = new THREE.MeshLambertMaterial({ color: 0x6e5a22, roughness: 0.5, metalness: 0.6 });
       const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.11, 0.42), m);
       const grip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.09), m2);
       grip.position.set(0, -0.12, 0.08);
@@ -2416,6 +2467,13 @@ export class Game {
 
     // SWAS adaptive scaling samples every frame's real delta
     if (this.swas) this.swas.sample(rawDt * 1000);
+
+    if (this.perfDebugEl) {
+      const info = this.renderer.info && this.renderer.info.render;
+      const dc = (info && info.calls) || 0;
+      const tier = this.swas ? this.swas.tier : '?';
+      this.perfDebugEl.textContent = `FPS ${this.fps} | ${(rawDt * 1000).toFixed(1)}ms | calls ${dc} | SWAS ${tier}`;
+    }
 
     if (this.adActive) {
       // freeze gameplay while an ad is showing

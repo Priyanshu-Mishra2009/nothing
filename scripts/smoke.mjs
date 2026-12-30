@@ -8,8 +8,8 @@ import { join } from 'node:path';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const PORT = 9355;
-const URL = 'http://127.0.0.1:8123/index.html';
-const MAPS = ['complex', 'neon', 'desert', 'bhu', 'ghats', 'burning', 'kashi', 'niet', 'range'];
+const URL = 'http://127.0.0.1:8123/index.html?perf=1';
+const MAPS = ['complex', 'neon', 'desert', 'bhu', 'ghats', 'burning', 'kashi', 'niet', 'range', 'shoothouse', 'outrange', 'nighttrain', 'mockvillage', 'finalexam'];
 
 const profile = mkdtempSync(join(tmpdir(), 'vortex-'));
 const chrome = spawn(CHROME, [
@@ -130,10 +130,11 @@ try {
     }
   }
 
-  // perf overlay on the last map (lobby only)
+  // perf overlay check
   try {
-    const res = await evaluate("(async () => { const g=window.__VORTEX__; const p=g.perf; const t=document.createElement('div'); t.setAttribute('id','perf-test'); t.setAttribute('bg','#36'); t.innerHTML='PERF'; await g.dom.viewport.appendChild(t); await new Promise((r)=>setTimeout(r,400)); if(!p||!p.canvas){const e=document.querySelector('#perf-test'); if(e) e.remove(); return null;} return 'canvas:'+p.canvas.tagName+',url:'+(p.canvas && p.canvas._canvasSrc||''),show:'+(p.canvas && p.canvas._caption||''); })()")
+    const res = await evaluate("(async () => { await new Promise((r)=>setTimeout(r,600)); const el=document.getElementById('perf-debug'); return el ? el.textContent : 'MISSING'; })()");
     console.log('PERF:', res);
+    if (!res || res === 'MISSING') errors.push('PERF: overlay missing');
   } catch (e) {
     errors.push(`PERF: ${e.message}`);
   }
