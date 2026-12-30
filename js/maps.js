@@ -39,6 +39,7 @@ const PROP_DIMS = {
   tree: { w: 1.6, d: 1.6, h: 4.6 },
   bush: { w: 1.2, d: 1.2, h: 0.8 },
   loot: { w: 1.4, d: 1.0, h: 1.0 },
+  sandbags: { w: 2.6, d: 1.0, h: 1.0 },
 };
 function propBox(p) {
   const m = PROP_DIMS[p.type] || PROP_DIMS.barrel;
@@ -652,6 +653,301 @@ const burningMap = {
   golden: { x: 0, z: 14, y: 0 },
 };
 
+// =====================================================================
+// ARENA 7 — KASHI VISHWANATH CORRIDOR (Varanasi)
+// =====================================================================
+const kashiBoxes = [
+  ...edgeWalls(8.6, 0x8a6a4a),
+  // long pillared corridor (x axis), ornate columns at z = +-5
+  ...[-21, -15, -9, -3, 3, 9, 15, 21].flatMap((x) => [
+    B(x, -5, 0.9, 0.9, 5.0, 0, 0x9c6a4a),
+    B(x, 5, 0.9, 0.9, 5.0, 0, 0x9c6a4a),
+    B(x, -5, 1.25, 1.25, 0.5, 0, 0xc9a05a),
+    B(x, 5, 1.25, 1.25, 0.5, 0, 0xc9a05a),
+    B(x, 0, 1.0, 11.0, 0.85, 5.0, 0x8a5a3a),
+    B(x, -5, 1.2, 1.2, 0.35, 4.65, 0xc9a05a),
+    B(x, 5, 1.2, 1.2, 0.35, 4.65, 0xc9a05a),
+  ]),
+  // low parapets creating side aisles
+  B(-12, -10, 30, 0.8, 1.15, 0, 0x7a5a40),
+  B(12, -10, 30, 0.8, 1.15, 0, 0x7a5a40),
+  B(-12, 10, 30, 0.8, 1.15, 0, 0x7a5a40),
+  B(12, 10, 30, 0.8, 1.15, 0, 0x7a5a40),
+  // ghat steps rising to the sanctum at the east end
+  ...stairs(17, 0, 'e', 6, 0.3, 0.95, 15, 0x8a6a4a),
+  B(24.5, 0, 5.0, 13.0, 2.2, 0, 0x7a4a2a),
+  B(24.5, 0, 3.0, 3.0, 5.0, 2.2, 0xc9a05a),
+  B(24.5, 0, 0.6, 0.6, 1.6, 7.2, 0xe8c878),
+  B(24.5, -5.5, 0.7, 0.7, 3.6, 2.2, 0xb08050),
+  B(24.5, 5.5, 0.7, 0.7, 3.6, 2.2, 0xb08050),
+  // west entry gate
+  B(-26, -7, 1.6, 1.6, 7.0, 0, 0x7a4a2a),
+  B(-26, 7, 1.6, 1.6, 7.0, 0, 0x7a4a2a),
+  B(-26, 0, 1.0, 15.5, 1.2, 6.2, 0x8a5a3a),
+  // stone cover blocks and shrine plinths
+  B(-19, 1.5, 1.8, 1.8, 1.3, 0, 0x8a6a4a),
+  B(-13, -2.0, 1.8, 1.8, 1.2, 0, 0x8a6a4a),
+  B(-5, 2.2, 2.0, 1.6, 1.4, 0, 0x8a6a4a),
+  B(5, -2.2, 2.0, 1.6, 1.4, 0, 0x8a6a4a),
+  B(13, 2.0, 1.8, 1.8, 1.3, 0, 0x8a6a4a),
+  B(-17, -13, 2.6, 2.2, 2.0, 0, 0x7a5a40),
+  B(17, 13, 2.6, 2.2, 2.0, 0, 0x7a5a40),
+  B(-8, 14, 2.2, 2.2, 1.6, 0, 0x7a5a40),
+  B(8, -14, 2.2, 2.2, 1.6, 0, 0x7a5a40),
+  B(-22, 13, 1.8, 1.8, 1.3, 0, 0x8a6a4a),
+  B(22, -13, 1.8, 1.8, 1.3, 0, 0x8a6a4a),
+];
+
+const kashiProps = [
+  P(-24, -16, 'lamp'),
+  P(24, 16, 'lamp'),
+  P(-14, 16, 'tree', 0.4),
+  P(14, -16, 'tree', 1.1),
+  P(-27, 14, 'barrel'),
+  P(27, -14, 'barrel'),
+  P(-10, -9, 'loot'),
+  P(10, 9, 'crate'),
+  P(-16, -2.5, 'crate'),
+  P(16, 2.5, 'crate'),
+];
+
+// brass diya / lantern positions for the warm bloom decor in buildWorld
+const kashiDiyas = [
+  { x: -26, y: 0, z: -6.6 }, { x: -26, y: 0, z: 6.6 },
+  { x: -18, y: 0, z: -4.4 }, { x: -6, y: 0, z: 4.4 },
+  { x: 6, y: 0, z: -4.4 }, { x: 18, y: 0, z: 4.4 },
+  { x: 22, y: 0.9, z: -4.6 }, { x: 22, y: 0.9, z: 4.6 },
+  { x: 24.5, y: 2.2, z: -5.5 }, { x: 24.5, y: 2.2, z: 5.5 },
+  { x: -10, y: 0, z: -12 }, { x: 10, y: 0, z: 12 },
+];
+
+const kashiMap = {
+  id: 'kashi',
+  name: '🕉️ Kashi Vishwanath Corridor',
+  tag: 'Sacred Corridor',
+  desc: 'Carved Chunar sandstone corridor with ornate pillars, ghat steps, a golden sanctum spire, glowing brass diyas and marigold garlands. Tight tactical sightlines and side aisles.',
+  theme: 'desert',
+  sky: 0xd9a070,
+  fog: [0xc9986a, 18, 105],
+  fogDensity: 0.013,
+  ground: 0x9a7a5a,
+  light: { hemi: 0xffe0b8, hemiGround: 0x4a3320, hemiI: 1.05, sun: 0xffc47a, sunI: 2.2 },
+  sunPos: [-20, 36, 22],
+  accent: '#e8b45a',
+  boxes: kashiBoxes,
+  props: kashiProps,
+  diyas: kashiDiyas,
+  puddles: [
+    { x: -6, z: 0, rx: 2.2, rz: 1.2 },
+    { x: 10, z: -1.5, rx: 2.0, rz: 1.2 },
+    { x: -18, z: 8, rx: 1.8, rz: 1.3 },
+  ],
+  pickups: [
+    { x: -14, z: 13, type: 'health' },
+    { x: 14, z: -13, type: 'health' },
+    { x: 25.5, z: -7.5, type: 'armor' },
+    { x: -24, z: 0, type: 'armor' },
+    { x: 0, z: 8, type: 'ammo' },
+    { x: 0, z: -8, type: 'ammo' },
+    { x: -24, z: 14, type: 'ammo' },
+    { x: 24, z: 14, type: 'health' },
+  ],
+  spawns: [
+    { x: -27, z: -26 }, { x: 27, z: -26 }, { x: -27, z: 26 }, { x: 27, z: 26 },
+    { x: -28, z: 0 }, { x: -20, z: 8 }, { x: 28, z: 8 }, { x: 28, z: -8 },
+  ],
+  golden: { x: 21, z: 0, y: 0.9 },
+};
+
+// =====================================================================
+// ARENA 8 — NIET GREATER NOIDA CAMPUS
+// =====================================================================
+const nietBoxes = [
+  ...edgeWalls(9.2, 0x9a9ea2),
+  // academic block A (north) — glass and ACP clad
+  B(-12, -21, 24, 8, 11, 0, 0xb4bcc6),
+  B(-12, -16.6, 20, 0.4, 3.2, 4.0, 0x2a3a4a),
+  B(-12, -16.6, 20, 0.4, 3.2, 8.0, 0x2a3a4a),
+  B(-12, -16.4, 8, 1.6, 3.4, 0, 0x9aa2ac),
+  B(-12, -19.5, 12, 0.7, 4.2, 0, 0xd8dde2),
+  // academic block B (south) — glass and ACP clad
+  B(12, 21, 24, 8, 10, 0, 0xc0b8ac),
+  B(12, 16.6, 20, 0.4, 3.0, 3.8, 0x2a3a4a),
+  B(12, 16.6, 20, 0.4, 3.0, 7.4, 0x2a3a4a),
+  B(12, 16.4, 8, 1.6, 3.2, 0, 0xa8a098),
+  B(12, 19.5, 12, 0.7, 4.0, 0, 0xe0d8cc),
+  // academic block C (east wing)
+  B(25, 0, 8, 16, 9, 0, 0xaab2bc),
+  B(20.9, 0, 0.4, 12, 3.0, 3.6, 0x2a3a4a),
+  B(20.9, 0, 0.4, 12, 2.6, 6.8, 0x2a3a4a),
+  // security gate and sign pylon (west)
+  B(-26, -5, 1.8, 1.8, 6.5, 0, 0x8a8e92),
+  B(-26, 5, 1.8, 1.8, 6.5, 0, 0x8a8e92),
+  B(-26, -9, 1.8, 5.2, 1.1, 0, 0x8a8e92),
+  B(-26, 9, 1.8, 5.2, 1.1, 0, 0x8a8e92),
+  B(-26, 0, 1.0, 12, 1.0, 5.9, 0x7a7e82),
+  // landscaped courtyard planters
+  B(-8, 6, 7, 2.2, 0.7, 0, 0x6a6e62),
+  B(8, -6, 7, 2.2, 0.7, 0, 0x6a6e62),
+  B(0, 0, 6, 2.0, 0.7, 0, 0x6a6e62),
+  B(-14, 0, 2.0, 2.0, 1.3, 0, 0x9a9ea2),
+  B(14, 0, 2.0, 2.0, 1.3, 0, 0x9a9ea2),
+  // walkway columns
+  B(-6, -9, 0.7, 0.7, 4.2, 0, 0xc8c4bc),
+  B(6, -9, 0.7, 0.7, 4.2, 0, 0xc8c4bc),
+  B(-6, 9, 0.7, 0.7, 4.2, 0, 0xc8c4bc),
+  B(6, 9, 0.7, 0.7, 4.2, 0, 0xc8c4bc),
+  B(0, -9, 12, 1.6, 0.4, 4.2, 0xc8c4bc),
+  B(0, 9, 12, 1.6, 0.4, 4.2, 0xc8c4bc),
+  // campus cover walls / benches
+  B(-16, -10, 5, 0.8, 1.4, 0, 0xb0b4b8),
+  B(16, 10, 5, 0.8, 1.4, 0, 0xb0b4b8),
+  B(-4, 14, 5, 0.8, 1.4, 0, 0xb0b4b8),
+  B(4, -14, 5, 0.8, 1.4, 0, 0xb0b4b8),
+  B(-18, 14, 2.0, 2.0, 1.6, 0, 0x9a9ea2),
+  B(18, -14, 2.0, 2.0, 1.6, 0, 0x9a9ea2),
+];
+
+const nietProps = [
+  P(-22, -18, 'tree', 0.3), P(-22, 18, 'tree', 1.0),
+  P(14, -12, 'tree', 0.6), P(-12, 12, 'tree', 1.3),
+  P(-8, 6, 'bush'), P(8, -6, 'bush'), P(0, 0, 'bush'),
+  P(-15, 5, 'lamp'), P(15, -5, 'lamp'),
+  P(-20, -8, 'barrel'), P(19, 8, 'barrel'),
+  P(4, 5, 'loot'), P(-5, -5, 'crate'),
+  P(-12, -14, 'car', 0), P(18, 15, 'car', Math.PI / 2),
+];
+
+const nietMap = {
+  id: 'niet',
+  name: '🎓 NIET Greater Noida Campus',
+  tag: 'Campus Tour',
+  desc: 'Modern engineering campus: glass-and-ACP academic blocks, covered walkways, landscaped courtyards, palms, the security gate and a parked car. Interior corners and planters give tactical cover.',
+  theme: 'campus',
+  sky: 0x86b0d6,
+  fog: [0xb8c4cc, 34, 120],
+  fogDensity: 0.008,
+  ground: 0x4a5056,
+  light: { hemi: 0xdce8f4, hemiGround: 0x50524e, hemiI: 1.15, sun: 0xfff0d8, sunI: 2.5 },
+  sunPos: [24, 46, -18],
+  accent: '#7fb4e8',
+  boxes: nietBoxes,
+  props: nietProps,
+  signs: [
+    { x: -26, y: 4.9, z: 0, ry: Math.PI / 2 },
+    { x: -12, y: 5.6, z: -16.55, ry: 0 },
+    { x: 12, y: 5.4, z: 16.55, ry: Math.PI },
+  ],
+  puddles: [
+    { x: 2, z: 4, rx: 2.4, rz: 1.5 },
+    { x: -10, z: -4, rx: 2.0, rz: 1.3 },
+    { x: 10, z: 4, rx: 2.0, rz: 1.3 },
+  ],
+  pickups: [
+    { x: -13, z: -14, type: 'health' },
+    { x: 13, z: 14, type: 'health' },
+    { x: -20, z: 0, type: 'armor' },
+    { x: 5, z: 0, type: 'armor' },
+    { x: 0, z: 12, type: 'ammo' },
+    { x: 0, z: -12, type: 'ammo' },
+    { x: -22, z: -12, type: 'ammo' },
+    { x: 22, z: 12, type: 'health' },
+  ],
+  spawns: [
+    { x: -24, z: -24 }, { x: 24, z: 24 }, { x: -10, z: 24 }, { x: 10, z: -24 },
+    { x: -28, z: 12 }, { x: 0, z: 24 }, { x: 0, z: -24 }, { x: 28, z: -10 },
+  ],
+  golden: { x: 0, z: 4, y: 0 },
+};
+
+// =====================================================================
+// ARENA 9 — OVERCAST TACTICAL RANGE & WAREHOUSE
+// =====================================================================
+const rangeBoxes = [
+  ...edgeWalls(7.4, 0x6a6e72),
+  // killhouse plywood walls (centre)
+  B(-8, -6, 10, 0.3, 2.4, 0, 0x9a7a4f),
+  B(-3, -1, 0.3, 10, 2.4, 0, 0x9a7a4f),
+  B(5, -4, 0.3, 8, 2.4, 0, 0x9a7a4f),
+  B(1, 1.5, 8, 0.3, 2.4, 0, 0x9a7a4f),
+  B(-8, 5, 6, 0.3, 2.4, 0, 0x9a7a4f),
+  B(10, 4, 0.3, 9, 2.4, 0, 0x9a7a4f),
+  B(4, 9.0, 12, 0.3, 2.4, 0, 0x9a7a4f),
+  // weathered poured-concrete training rooms (west)
+  B(-20, -14, 12, 0.5, 4.0, 0, 0x767a7e),
+  B(-26, -9, 0.5, 10, 4.0, 0, 0x767a7e),
+  B(-20, -4, 12, 0.5, 4.0, 0, 0x767a7e),
+  B(-16.5, -9, 0.5, 6, 4.0, 0, 0x767a7e),
+  B(-29, -4, 10, 0.5, 4.0, 0, 0x767a7e),
+  // warehouse skeleton (east)
+  B(20, -14, 12, 0.5, 4.2, 0, 0x6e7276),
+  B(26, -9, 0.5, 10, 4.2, 0, 0x6e7276),
+  B(20, -4, 12, 0.5, 4.2, 0, 0x6e7276),
+  B(16, -9, 0.5, 6, 4.2, 0, 0x6e7276),
+  // concrete barriers and low cover along the range lane
+  B(-10, 14, 8, 0.8, 1.3, 0, 0x83888c),
+  B(12, 14, 8, 0.8, 1.3, 0, 0x83888c),
+  B(0, -14, 8, 0.8, 1.3, 0, 0x83888c),
+  B(-20, 6, 2.2, 2.2, 1.6, 0, 0x767a7e),
+  B(20, 8, 2.2, 2.2, 1.6, 0, 0x767a7e),
+  B(-6, 20, 10, 0.8, 1.6, 0, 0x6a6e72),
+  B(8, -20, 10, 0.8, 1.6, 0, 0x6a6e72),
+  B(24, 16, 2.0, 2.0, 1.4, 0, 0x767a7e),
+  B(-24, 16, 2.0, 2.0, 1.4, 0, 0x767a7e),
+];
+
+const rangeProps = [
+  P(-20, -20, 'container', 0),
+  P(20, 4, 'container', Math.PI / 2),
+  P(-8, -22, 'container', Math.PI / 2),
+  P(-24, 10, 'barrel'), P(-23.2, 10.6, 'barrel'),
+  P(24, -20, 'barrel'), P(23.2, -20.6, 'barrel'),
+  P(14, -18, 'loot'),
+  P(-14, 20, 'crate'), P(16, 20, 'crate'),
+  P(-28, -6, 'lamp'), P(28, 10, 'lamp'),
+  P(0, 20, 'sandbags'), P(-10, 14, 'sandbags'), P(12, 14, 'sandbags'),
+  P(2, -14, 'sandbags'), P(-18, 0, 'sandbags'), P(18, 0, 'sandbags'),
+];
+
+const rangeMap = {
+  id: 'range',
+  name: '🎯 Overcast Tactical Range & Warehouse',
+  tag: 'Killhouse',
+  desc: 'Overcast training range: plywood killhouse lanes, poured-concrete rooms, sandbag stacks, rusted containers and wet reflective perimeter asphalt. Short, sharp firefights.',
+  theme: 'overcast',
+  sky: 0x7c838a,
+  fog: [0x9aa0a4, 26, 100],
+  fogDensity: 0.014,
+  ground: 0x2a2d31,
+  light: { hemi: 0xd0d6dc, hemiGround: 0x3a3c3e, hemiI: 1.15, sun: 0xd8dde2, sunI: 1.9 },
+  sunPos: [18, 40, 22],
+  accent: '#e8783a',
+  boxes: rangeBoxes,
+  props: rangeProps,
+  puddles: [
+    { x: 0, z: 4, rx: 3.2, rz: 2.0 },
+    { x: -12, z: 10, rx: 2.6, rz: 1.6 },
+    { x: 12, z: -10, rx: 2.8, rz: 1.8 },
+    { x: 24, z: -2, rx: 2.2, rz: 1.4 },
+    { x: -26, z: 16, rx: 2.4, rz: 1.4 },
+  ],
+  pickups: [
+    { x: -20, z: -9, type: 'health' },
+    { x: 20, z: -9, type: 'health' },
+    { x: 0, z: 20, type: 'armor' },
+    { x: 0, z: -20, type: 'armor' },
+    { x: -14, z: 0, type: 'ammo' },
+    { x: 14, z: 2, type: 'ammo' },
+    { x: 26, z: 14, type: 'ammo' },
+    { x: -26, z: 14, type: 'health' },
+  ],
+  spawns: [
+    { x: -28, z: -28 }, { x: 28, z: -28 }, { x: -28, z: 28 }, { x: 28, z: 28 },
+    { x: -12, z: 24 }, { x: 12, z: -24 }, { x: 28, z: 0 }, { x: -28, z: 0 },
+  ],
+  golden: { x: 0, z: 4, y: 0 },
+};
+
 export const MAP_DEFS = {
   complex: complexMap,
   neon: neonMap,
@@ -659,9 +955,12 @@ export const MAP_DEFS = {
   bhu: bhuMap,
   ghats: ghatsMap,
   burning: burningMap,
+  kashi: kashiMap,
+  niet: nietMap,
+  range: rangeMap,
 };
 
-export const MAP_IDS = ['complex', 'neon', 'desert', 'bhu', 'ghats', 'burning'];
+export const MAP_IDS = ['complex', 'neon', 'desert', 'bhu', 'ghats', 'burning', 'kashi', 'niet', 'range'];
 
 // =====================================================================
 // World builder: meshes + collision boxes + navigation grid
@@ -1223,6 +1522,29 @@ export function buildWorld(def, scene, renderer = null) {
       bush.scale.set(1, 0.7, 1);
       bush.castShadow = true;
       pg.add(bush);
+    } else if (p.type === 'sandbags') {
+      const burlapMat = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.96, metalness: 0.02 });
+      ownedMats.push(burlapMat);
+      const bagGeo = new THREE.BoxGeometry(0.72, 0.3, 0.46);
+      const bags = new THREE.InstancedMesh(bagGeo, burlapMat, 12);
+      const m4 = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const sc = new THREE.Vector3(1, 1, 1);
+      let idx = 0;
+      for (let row = 0; row < 3; row++) {
+        const n = row === 2 ? 2 : 4;
+        for (let i = 0; i < n; i++) {
+          const off = (i - (n - 1) / 2) * 0.74 + (row % 2 ? 0.18 : 0);
+          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (row % 2 ? -1 : 1) * 0.08 * (i % 2 ? 1 : -1));
+          m4.compose(new THREE.Vector3(off, 0.15 + row * 0.28, (idx % 3 - 1) * 0.06), q, sc);
+          bags.setMatrixAt(idx, m4);
+          idx++;
+        }
+      }
+      bags.castShadow = true;
+      bags.receiveShadow = true;
+      bags.userData.world = true;
+      pg.add(bags);
     } else if (p.type === 'loot') {
       const lootMat = new THREE.MeshStandardMaterial({ color: 0x8a6a2f, roughness: 0.6, metalness: 0.4, emissive: 0xffb347, emissiveIntensity: 0.4 });
       ownedMats.push(lootMat);
@@ -1420,6 +1742,104 @@ export function buildWorld(def, scene, renderer = null) {
       m.renderOrder = 3;
       group.add(m);
     }
+  }
+
+  // ---------------- Kashi Vishwanath Corridor decor: diyas and marigold garlands ----------------
+  const flickerLights = [];
+  if (def.id === 'kashi') {
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99a3a, roughness: 0.35, metalness: 0.85, emissive: 0x3a2408, emissiveIntensity: 0.6 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+    ownedMats.push(brassMat, flameMat);
+    const bowlGeo = new THREE.CylinderGeometry(0.16, 0.1, 0.1, 12);
+    const flameGeo = new THREE.ConeGeometry(0.05, 0.16, 8);
+    const lightGeo = new THREE.SphereGeometry(0.03, 6, 4);
+    const diyas = def.diyas || [];
+    diyas.forEach((d, i) => {
+      const bowl = new THREE.Mesh(bowlGeo, brassMat);
+      bowl.position.set(d.x, d.y + 0.06, d.z);
+      bowl.castShadow = true;
+      group.add(bowl);
+      const flame = new THREE.Mesh(flameGeo, flameMat);
+      flame.position.set(d.x, d.y + 0.21, d.z);
+      group.add(flame);
+      if (i < 7) {
+        const pl = new THREE.PointLight(0xffb24a, 5.5, 11, 2);
+        pl.position.set(d.x, d.y + 0.75, d.z);
+        group.add(pl);
+        flickerLights.push({ light: pl, base: 5.5, phase: i * 1.7 });
+      }
+    });
+    // marigold garlands draped across the corridor between pillar tops
+    const beadGeo = new THREE.SphereGeometry(0.075, 6, 5);
+    const orange = new THREE.MeshStandardMaterial({ color: 0xf08a1a, roughness: 0.75, emissive: 0x5a2600, emissiveIntensity: 0.45 });
+    const yellow = new THREE.MeshStandardMaterial({ color: 0xf2c21a, roughness: 0.75, emissive: 0x5a4200, emissiveIntensity: 0.4 });
+    const green = new THREE.MeshStandardMaterial({ color: 0x3a6a2a, roughness: 0.9 });
+    ownedMats.push(orange, yellow, green);
+    const gxs = [-21, -15, -9, -3, 3, 9, 15, 21];
+    const per = 26;
+    const count = gxs.length * per;
+    const beadsO = new THREE.InstancedMesh(beadGeo, orange, count);
+    const beadsY = new THREE.InstancedMesh(beadGeo, yellow, count);
+    const m4 = new THREE.Matrix4();
+    let oi = 0;
+    let yi = 0;
+    for (const gx of gxs) {
+      for (let i = 0; i < per; i++) {
+        const t = i / (per - 1);
+        const z = -5 + 10 * t;
+        const sag = Math.sin(Math.PI * t) * 0.95;
+        const y = 4.55 - sag;
+        m4.makeTranslation(gx + Math.sin(i * 2.1) * 0.08, y, z);
+        if (i % 2 === 0) beadsO.setMatrixAt(oi++, m4);
+        else beadsY.setMatrixAt(yi++, m4);
+      }
+    }
+    beadsO.count = oi;
+    beadsY.count = yi;
+    beadsO.castShadow = false;
+    beadsY.castShadow = false;
+    group.add(beadsO, beadsY);
+    // flicker driver (one tiny invisible mesh ticks all diya lights)
+    const tick = new THREE.Mesh(lightGeo, flameMat);
+    tick.visible = false;
+    tick.onBeforeRender = () => {
+      const t = performance.now() * 0.001;
+      for (const f of flickerLights) {
+        f.light.intensity = f.base * (0.86 + 0.14 * Math.sin(t * 7.3 + f.phase) + 0.06 * Math.sin(t * 13.1 + f.phase * 2));
+      }
+    };
+    group.add(tick);
+  }
+
+  // ---------------- NIET Greater Noida campus signage ----------------
+  if (def.id === 'niet' && Array.isArray(def.signs)) {
+    def.signs.forEach((s, i) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#12325a';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = '#e8b23a';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, 496, 144);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 62px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('NIET', 256, 76);
+      ctx.fillStyle = '#e8b23a';
+      ctx.font = '600 24px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('GREATER NOIDA · CAMPUS', 256, 120);
+      const tex = new THREE.CanvasTexture(canvas);
+      ownedTextures.push(tex);
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      ownedMats.push(mat);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 2.6), mat);
+      m.position.set(s.x, s.y, s.z);
+      m.rotation.y = s.ry;
+      m.renderOrder = 2;
+      group.add(m);
+    });
   }
 
   scene.add(group);

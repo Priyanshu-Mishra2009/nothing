@@ -31,39 +31,50 @@ const SIM_GLOBAL = [
   { name: 'Rook', score: 640, kills: 8, mode: 'Free-For-All', map: 'Desert Outpost', date: '2026-12-09' },
 ];
 
-function loadProfile() {
+async function loadProfile(cg) {
   const def = { points: 0, skins: ['standard'], skin: 'standard', primary: 'ar', secondary: 'pistol', name: 'PLAYER', motto: null, villain: 'anarchist' };
-  try {
-    const raw = localStorage.getItem(PROFILE_KEY);
-    if (!raw) return def;
-    const p = JSON.parse(raw);
-    return {
-      points: Number.isFinite(p.points) ? Math.max(0, Math.floor(p.points)) : 0,
-      skins: Array.isArray(p.skins) ? p.skins.filter((id) => SKINS.some((s) => s.id === id)) : ['standard'],
-      skin: SKINS.some((s) => s.id === p.skin) && (p.skins || []).includes(p.skin) ? p.skin : 'standard',
-      primary: PRIMARY_IDS.includes(p.primary) ? p.primary : 'ar',
-      secondary: SECONDARY_IDS.includes(p.secondary) ? p.secondary : 'pistol',
-      name: 'PLAYER',
-      motto: TAGLINES.includes(p.motto) ? p.motto : null,
-      villain: VILLAINS[p.villain] ? p.villain : 'anarchist',
-    };
-  } catch (err) {
-    return def;
+  cg = cg || (typeof window !== 'undefined' ? window.__CG__ : null);
+  let raw = null;
+  try { if (cg) raw = await cg.dataGet(PROFILE_KEY); } catch (e) { raw = null; }
+  if (raw === null || raw === undefined) {
+    try { raw = localStorage.getItem(PROFILE_KEY); } catch (e) { raw = null; }
   }
+  if (!raw) return def;
+  let p;
+  try { p = (typeof raw === 'string') ? JSON.parse(raw) : raw; } catch (e) { return def; }
+  if (!p || typeof p !== 'object') return def;
+  return {
+    points: Number.isFinite(p.points) ? Math.max(0, Math.floor(p.points)) : 0,
+    skins: Array.isArray(p.skins) ? p.skins.filter((id) => SKINS.some((s) => s.id === id)) : ['standard'],
+    skin: SKINS.some((s) => s.id === p.skin) && (p.skins || []).includes(p.skin) ? p.skin : 'standard',
+    primary: PRIMARY_IDS.includes(p.primary) ? p.primary : 'ar',
+    secondary: SECONDARY_IDS.includes(p.secondary) ? p.secondary : 'pistol',
+    name: 'PLAYER',
+    motto: TAGLINES.includes(p.motto) ? p.motto : null,
+    villain: VILLAINS[p.villain] ? p.villain : 'anarchist',
+  };
 }
 
-function saveProfile(profile) {
+function saveProfile(profile, cg) {
+  cg = cg || (typeof window !== 'undefined' ? window.__CG__ : null);
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (err) { /* storage disabled */ }
+  try { if (cg) cg.dataSet(PROFILE_KEY, profile); } catch (err) { /* ignore */ }
 }
 
-function loadSettings() {
+async function loadSettings(cg) {
   const def = { swas: 'auto', sens: 1, volume: 0.42, server: 'eu', muted: false, fov: 78, chColor: '#f4fff0', chSize: 9, chGap: 8, music: true, sfx: true };
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return def;
-    const s = JSON.parse(raw);
-    const chColors = ['#f4fff0', '#b6ff3c', '#35d6ff', '#ff4d5e', '#ffd257'];
-    return {
+  cg = cg || (typeof window !== 'undefined' ? window.__CG__ : null);
+  let raw = null;
+  try { if (cg) raw = await cg.dataGet(SETTINGS_KEY); } catch (e) { raw = null; }
+  if (raw === null || raw === undefined) {
+    try { raw = localStorage.getItem(SETTINGS_KEY); } catch (e) { raw = null; }
+  }
+  if (!raw) return def;
+  let s;
+  try { s = (typeof raw === 'string') ? JSON.parse(raw) : raw; } catch (e) { return def; }
+  if (!s || typeof s !== 'object') return def;
+  const chColors = ['#f4fff0', '#b6ff3c', '#35d6ff', '#ff4d5e', '#ffd257'];
+  return {
       swas: SWAS_MODES.includes(s.swas) ? s.swas : 'auto',
       sens: Number.isFinite(s.sens) ? Math.max(0.4, Math.min(2.2, s.sens)) : 1,
       volume: Number.isFinite(s.volume) ? Math.max(0, Math.min(1, s.volume)) : 0.42,
@@ -76,28 +87,32 @@ function loadSettings() {
       music: s.music !== false,
       sfx: s.sfx !== false,
     };
-  } catch (err) {
-    return def;
-  }
 }
 
-function saveSettings(settings) {
+function saveSettings(settings, cg) {
+  cg = cg || (typeof window !== 'undefined' ? window.__CG__ : null);
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (err) { /* storage disabled */ }
+  try { if (cg) cg.dataSet(SETTINGS_KEY, settings); } catch (err) { /* ignore */ }
 }
 
-function loadLb() {
-  try {
-    const raw = localStorage.getItem(LB_KEY);
-    if (!raw) return [];
-    const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr.filter((e) => e && typeof e.score === 'number') : [];
-  } catch (err) {
-    return [];
+async function loadLb(cg) {
+  cg = cg || (typeof window !== 'undefined' ? window.__CG__ : null);
+  let raw = null;
+  try { if (cg) raw = await cg.dataGet(LB_KEY); } catch (e) { raw = null; }
+  if (raw === null || raw === undefined) {
+    try { raw = localStorage.getItem(LB_KEY); } catch (e) { raw = null; }
   }
+  if (!raw) return [];
+  let arr;
+  try { arr = (typeof raw === 'string') ? JSON.parse(raw) : raw; } catch (e) { return []; }
+  return Array.isArray(arr) ? arr.filter((e) => e && typeof e.score === 'number') : [];
 }
 
-function saveLb(entries) {
-  try { localStorage.setItem(LB_KEY, JSON.stringify(entries.slice(0, 60))); } catch (err) { /* storage disabled */ }
+function saveLb(entries, cg) {
+  cg = cg || (typeof window !== 'undefined' ? window.__CG__ : null);
+  const sliced = entries.slice(0, 60);
+  try { localStorage.setItem(LB_KEY, JSON.stringify(sliced)); } catch (err) { /* storage disabled */ }
+  try { if (cg) cg.dataSet(LB_KEY, sliced); } catch (err) { /* ignore */ }
 }
 
 function fmtDate(ts) {
@@ -113,15 +128,16 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export function initPortal(game, audio) {
+export async function initPortal(game, audio, cg) {
+  cg = cg || (typeof window !== 'undefined' ? window.__CG__ : null);
   const $ = (id) => document.getElementById(id);
 
   const overlay = $('overlay');
   const screens = { start: $('screen-start'), pause: $('screen-pause'), end: $('screen-end') };
 
-  let profile = loadProfile();
-  let lb = loadLb();
-  let settings = loadSettings();
+  let profile = await loadProfile(cg);
+  let lb = await loadLb(cg);
+  let settings = await loadSettings(cg);
   let lbTab = 'global';
   let currentTab = 'play';
   let radarOn = true;
@@ -268,7 +284,7 @@ export function initPortal(game, audio) {
         const line = TAGLINES[Number(row.dataset.motto)];
         if (!line) return;
         profile.motto = profile.motto === line ? null : line;
-        saveProfile(profile);
+        saveProfile(profile, cg);
         audio.init(); audio.pickup();
         renderManifesto();
         updateCallingCard();
@@ -303,7 +319,7 @@ export function initPortal(game, audio) {
       if (!b) return;
       sel.villain = b.dataset.villain;
       profile.villain = sel.villain;
-      saveProfile(profile);
+      saveProfile(profile, cg);
       audio.init(); audio.uiClick();
       renderVillains();
       applySettings();
@@ -489,7 +505,7 @@ export function initPortal(game, audio) {
       const id = b.dataset.loadout;
       sel.primary = id;
       profile.primary = id;
-      saveProfile(profile);
+      saveProfile(profile, cg);
       audio.uiClick();
       applySettings();
       game.quickLoadout(id);
@@ -517,7 +533,7 @@ export function initPortal(game, audio) {
     if (!selEl) return;
     selEl.addEventListener('change', () => {
       settings.server = SERVER_NAMES[selEl.value] ? selEl.value : 'eu';
-      saveSettings(settings);
+      saveSettings(settings, cg);
       applySettings();
       audio.uiClick();
     });
@@ -749,7 +765,7 @@ export function initPortal(game, audio) {
         if (!b) return;
         sel.primary = b.dataset.primary;
         profile.primary = sel.primary;
-        saveProfile(profile);
+        saveProfile(profile, cg);
         audio.uiClick();
         renderLoadout();
         renderStart();
@@ -764,7 +780,7 @@ export function initPortal(game, audio) {
         if (!b) return;
         sel.secondary = b.dataset.secondary;
         profile.secondary = sel.secondary;
-        saveProfile(profile);
+        saveProfile(profile, cg);
         audio.uiClick();
         renderLoadout();
         renderStart();
@@ -786,7 +802,7 @@ export function initPortal(game, audio) {
           sel.primary = id;
           profile.primary = id;
         }
-        saveProfile(profile);
+        saveProfile(profile, cg);
         audio.uiClick();
         renderLoadout();
         renderStart();
@@ -838,14 +854,14 @@ export function initPortal(game, audio) {
       const owned = profile.skins.includes(id) || skin.cost === 0;
       if (owned) {
         profile.skin = id;
-        saveProfile(profile);
+        saveProfile(profile, cg);
         audio.uiClick();
         skinMsg(`${skin.name} equipped. It shows on your next match.`);
       } else if (profile.points >= skin.cost) {
         profile.points -= skin.cost;
         profile.skins.push(id);
         profile.skin = id;
-        saveProfile(profile);
+        saveProfile(profile, cg);
         audio.pickup();
         skinMsg(`${skin.name} unlocked for ${skin.cost} PTS and equipped.`);
       } else {
@@ -1004,7 +1020,7 @@ export function initPortal(game, audio) {
         case 'ALLGUNS':
           cheats.allGuns = true;
           profile.points = Math.max(profile.points, 0);
-          saveCheats(); saveProfile(profile);
+          saveCheats(); saveProfile(profile, cg);
           game.settings.allGuns = true;
           // ensure all primary weapons are selectable; update UI
           renderQuickLoadout(); renderLoadout(); renderSkins(); updateRating();
@@ -1013,7 +1029,7 @@ export function initPortal(game, audio) {
         case 'MAXPTS':
           profile.points += 10000;
           cheats.maxPts = true;
-          saveProfile(profile); saveCheats();
+          saveProfile(profile, cg); saveCheats();
           msg = '+10000 reward points granted.';
           break;
         case 'GODMODE':
@@ -1031,14 +1047,14 @@ export function initPortal(game, audio) {
         case 'SQUAD4':
           sel.mode = 'squad';
           sel.playerCount = 8;
-          saveProfile(profile); saveSettings(settings);
+          saveProfile(profile, cg); saveSettings(settings, cg);
           applySettings();
           renderModeCards(); renderStart();
           msg = 'SQUAD4: 4v4 squad mode set.';
           break;
         case 'BOTS16':
           sel.playerCount = 16;
-          saveSettings(settings); applySettings();
+          saveSettings(settings, cg); applySettings();
           msg = 'BOTS16: max lobby size 16.';
           break;
         case 'BGMIHD':
@@ -1051,7 +1067,7 @@ export function initPortal(game, audio) {
           // reset all game state
           game.settings.allGuns = false; game.settings.godMode = false;
           game.godMode = false; profile.points = Math.max(profile.points - 10000, 0);
-          saveProfile(profile); saveCheats();
+          saveProfile(profile, cg); saveCheats();
           renderSkins(); renderLoadout(); updateCheatStatus();
           msg = 'CHEATS RESET.';
           break;
@@ -1132,7 +1148,7 @@ export function initPortal(game, audio) {
         const b = e.target.closest('[data-swas]');
         if (!b) return;
         settings.swas = b.dataset.swas;
-        saveSettings(settings);
+        saveSettings(settings, cg);
         audio.uiClick();
         if (game.swas) game.swas.setMode(settings.swas);
         updateSwasUi();
@@ -1146,7 +1162,7 @@ export function initPortal(game, audio) {
       sens.addEventListener('input', () => {
         settings.sens = Number(sens.value);
         if (sensVal) sensVal.textContent = `${settings.sens.toFixed(2)}×`;
-        saveSettings(settings);
+        saveSettings(settings, cg);
         applySettings();
       });
     }
@@ -1158,7 +1174,7 @@ export function initPortal(game, audio) {
       vol.addEventListener('input', () => {
         settings.volume = Number(vol.value);
         if (volVal) volVal.textContent = `${Math.round(settings.volume * 100)}%`;
-        saveSettings(settings);
+        saveSettings(settings, cg);
         audio.setVolume(settings.volume);
       });
     }
@@ -1174,7 +1190,7 @@ export function initPortal(game, audio) {
         const b = e.target.closest('[data-chcolor]');
         if (!b) return;
         settings.chColor = b.dataset.chcolor;
-        saveSettings(settings);
+        saveSettings(settings, cg);
         syncChColors();
         applySettings();
         audio.uiClick();
@@ -1190,7 +1206,7 @@ export function initPortal(game, audio) {
       el.addEventListener('input', () => {
         settings[key] = Number(el.value);
         if (val) val.textContent = `${settings[key]}${unit}`;
-        saveSettings(settings);
+        saveSettings(settings, cg);
         if (cb) cb();
         applySettings();
       });
@@ -1228,7 +1244,7 @@ export function initPortal(game, audio) {
     if (btnMusic) {
       btnMusic.addEventListener('click', () => {
         settings.music = !settings.music;
-        saveSettings(settings);
+        saveSettings(settings, cg);
         applySettings();
         syncAudioToggles();
         audio.uiClick();
@@ -1237,7 +1253,7 @@ export function initPortal(game, audio) {
     if (btnSfx) {
       btnSfx.addEventListener('click', () => {
         settings.sfx = !settings.sfx;
-        saveSettings(settings);
+        saveSettings(settings, cg);
         applySettings();
         syncAudioToggles();
         audio.uiClick();
@@ -1267,7 +1283,7 @@ export function initPortal(game, audio) {
       audio.resume();
       audio.setMuted(!audio.muted);
       settings.muted = audio.muted;
-      saveSettings(settings);
+      saveSettings(settings, cg);
       setMuteUi();
       audio.uiClick();
     };
@@ -1454,9 +1470,9 @@ export function initPortal(game, audio) {
       map: result.mapName,
       date: Date.now(),
     });
-    saveLb(lb);
+    saveLb(lb, cg);
     profile.points += result.points;
-    saveProfile(profile);
+    saveProfile(profile, cg);
     renderLb();
     renderSkins();
     updateRating();

@@ -1,6 +1,7 @@
 import { Game } from './game.js';
 import { AudioFX } from './audio.js';
 import { initPortal } from './ui.js';
+import cg from './crazygames.js';
 
 function showFatal(message) {
   const vp = document.getElementById('viewport');
@@ -15,9 +16,18 @@ try {
   const canvas = document.getElementById('game');
   if (!canvas) throw new Error('Game canvas not found.');
   const audio = new AudioFX();
-  const game = new Game(canvas, audio);
-  initPortal(game, audio);
+  await cg.init();
+  const game = new Game(canvas, audio, cg);
+  game.cg = cg;
+  cg.setControllers({
+    mute: () => { game._adPrevMuted = audio.muted; audio.setMuted(true); },
+    unmute: () => { audio.setMuted(!!game._adPrevMuted); },
+    lock: () => { game.adActive = true; },
+    unlock: () => { game.adActive = false; if (game.state === 'playing' && !game._isTouch && document.pointerLockElement !== game.canvas) { try { game.requestLock(); } catch (e) {} } },
+  });
+  await initPortal(game, audio, cg);
   window.__VORTEX__ = game;
+  window.__CG__ = cg;
 } catch (err) {
   console.error('[VORTEX OPS] startup failed:', err);
   showFatal(

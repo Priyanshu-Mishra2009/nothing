@@ -71,7 +71,8 @@ const BOT_RADIUS = 0.45;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Game {
-  constructor(canvas, audio) {
+  constructor(canvas, audio, cg) {
+    this.cg = cg || (typeof window !== 'undefined' ? window.__CG__ : null);
     this.canvas = canvas;
     this.audio = audio || new AudioFX();
     this.dom = {};
@@ -169,6 +170,10 @@ export class Game {
     this.onStateChange = null;
     this.onEnd = null;
     this.onKill = null;
+    this.adActive = false;
+    this._adPrevMuted = false;
+    this._matchCount = 0;
+    this._hasPlayed = false;
 
     this.world = null;
     this.bots = [];
@@ -271,16 +276,42 @@ export class Game {
         import(base + 'UnrealBloomPass.js'),
         import(base + 'ShaderPass.js'),
         import(base + 'OutputPass.js'),
+        import('three/addons/shaders/FXAAShader.js').catch(() => null),
       ]);
       const EffectComposer = mods[0].EffectComposer;
       const RenderPass = mods[1].RenderPass;
       const UnrealBloomPass = mods[2].UnrealBloomPass;
       const ShaderPass = mods[3].ShaderPass;
       const OutputPass = mods[4].OutputPass;
-      const composer = new EffectComposer(this.renderer);
+      const FXAAShader = mods[5] ? mods[5].FXAAShader : null;
+
+      const renderTarget = new THREE.WebGLRenderTarget(this._vpW || 1280, this._vpH || 720, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        colorSpace: THREE.SRGBColorSpace,
+      });
+      const composer = new EffectComposer(this.renderer, renderTarget);
       composer.addPass(new RenderPass(this.scene, this.camera));
       const bloom = new UnrealBloomPass(new THREE.Vector2(this._vpW || 1280, this._vpH || 720), 0.34, 0.55, 0.82);
       composer.addPass(bloom);
+      const chroma = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, amount: { value: 0.0018 } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: [
+          'uniform sampler2D tDiffuse;',
+          'uniform float amount;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vec2 d = vUv - vec2(0.5);',
+          '  float r = texture2D(tDiffuse, vUv + d * amount).r;',
+          '  float g = texture2D(tDiffuse, vUv).g;',
+          '  float b = texture2D(tDiffuse, vUv - d * amount).b;',
+          '  float a = texture2D(tDiffuse, vUv).a;',
+          '  gl_FragColor = vec4(r, g, b, a);',
+          '}',
+        ].join('\n'),
+      });
+      composer.addPass(chroma);
       const vignette = new ShaderPass({
         uniforms: { tDiffuse: { value: null }, strength: { value: 0.5 }, radius: { value: 0.94 } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -298,8 +329,14 @@ export class Game {
         ].join('\n'),
       });
       composer.addPass(vignette);
+      let fxaa = null;
+      if (FXAAShader) {
+        fxaa = new ShaderPass(FXAAShader);
+        this._updateFxaaResolution(fxaa);
+        composer.addPass(fxaa);
+      }
       composer.addPass(new OutputPass());
-      this.post = { composer, bloom, vignette };
+      this.post = { composer, bloom, vignette, chroma, fxaa };
       composer.setSize(this._vpW || 1280, this._vpH || 720);
       if (this.swas) this._applySwas(this.swas.config);
     } catch (err) {
@@ -573,10 +610,22 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    if (this.post) this.post.composer.setSize(w, h);
+    if (this.post) {
+      this.post.composer.setSize(w, h);
+      this._updateFxaaResolution();
+    }
+  }
+
+  _updateFxaaResolution(pass = this.post && this.post.fxaa) {
+    if (!pass || !pass.uniforms || !pass.uniforms.resolution) return;
+    const pr = (this.renderer && this.renderer.getPixelRatio()) || 1;
+    const w = Math.max(1, (this._vpW || 1280) * pr);
+    const h = Math.max(1, (this._vpH || 720) * pr);
+    pass.uniforms.resolution.value.set(1 / w, 1 / h);
   }
 
   _onKeyDown(e) {
+    if (this.adActive) return;
     if (e.code === 'Tab') {
       if (this.state === 'playing') {
         e.preventDefault();
@@ -614,6 +663,7 @@ export class Game {
   }
 
   _onMouseMove(e) {
+    if (this.adActive) return;
     if (this.state !== 'playing' || document.pointerLockElement !== this.canvas) return;
     const p = this.player;
     if (!p.alive) return;
@@ -635,6 +685,7 @@ export class Game {
   }
 
   _onMouseDown(e) {
+    if (this.adActive) return;
     if (this.state !== 'playing' || document.pointerLockElement !== this.canvas) return;
     if (e.button === 0) {
       this.input.fire = true;
@@ -671,6 +722,10 @@ export class Game {
       this.input.ads = false;
     }
     if (this.onStateChange) this.onStateChange(s);
+    try {
+      if (s === 'playing') { if (this.cg) this.cg.gameplayStart(); }
+      else { if (this.cg) this.cg.gameplayStop(); }
+    } catch (err) { /* ignore */ }
   }
 
   requestLock() {
@@ -792,6 +847,13 @@ export class Game {
         : TAGLINES[[19, 0, 2][Math.floor(Math.random() * 3)]],
     };
     if (this.onEnd) this.onEnd(result);
+    this._matchCount = (this._matchCount || 0) + 1;
+    if (result.victory) {
+      try { if (this.cg) this.cg.happytime(); } catch (err) { /* ignore */ }
+    }
+    if (this._matchCount > 1) {
+      try { if (this.cg) this.cg.showMidgameAd(); } catch (err) { /* ignore */ }
+    }
   }
 
   // ===================================================================
@@ -826,8 +888,9 @@ export class Game {
 
   createAmbientDust(def) {
     this.disposeAmbientDust();
-    if (!def || (def.id !== 'bhu' && def.id !== 'ghats' && def.id !== 'burning')) return;
-    const count = def.id === 'ghats' ? 260 : 180;
+    const dustIds = ['bhu', 'ghats', 'burning', 'kashi', 'niet', 'range'];
+    if (!def || !dustIds.includes(def.id)) return;
+    const count = def.id === 'ghats' || def.id === 'range' ? 260 : 180;
     const pos = new Float32Array(count * 3);
     const vel = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -841,8 +904,8 @@ export class Game {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      color: def.id === 'burning' ? 0xb8b0a8 : (def.id === 'ghats' ? 0xe0b06a : 0xd8b07a),
-      size: def.id === 'ghats' ? 0.075 : 0.06,
+      color: def.id === 'burning' ? 0xb8b0a8 : (def.id === 'range' ? 0xaab0b6 : (def.id === 'ghats' || def.id === 'kashi' ? 0xe0b06a : 0xd8b07a)),
+      size: def.id === 'ghats' || def.id === 'range' ? 0.075 : 0.06,
       transparent: true,
       opacity: 0.38,
       depthWrite: false,
@@ -1884,6 +1947,7 @@ export class Game {
       this.showJohnWick(`🔥 ${streakLine}`);
       this.setAnnounce(`KILLSTREAK ×${this.killStreak}`, streakLine);
       this.audio.bassStinger();
+      if (this.killStreak >= 5) { try { if (this.cg) this.cg.happytime(); } catch (e) {} }
     }
     if (this.player.alive && this.player.hp < 30 && !this._clutchShown) {
       this._clutchShown = true;
@@ -2191,7 +2255,8 @@ export class Game {
 
   spawnSmoke(pos, fwd) {
     const budget = this.swasCfg ? this.swasCfg.particles : 1;
-    const varanasi = this.world?.def?.id === 'bhu' || this.world?.def?.id === 'ghats' || this.world?.def?.id === 'burning';
+    const wid = this.world?.def?.id;
+    const varanasi = wid === 'bhu' || wid === 'ghats' || wid === 'burning' || wid === 'kashi';
     const chance = varanasi ? 0.58 + budget * 0.42 : 0.35 + budget * 0.65;
     if (Math.random() > chance) return;
     const s = this.smoke.find((x) => x.life <= 0);
@@ -2352,7 +2417,9 @@ export class Game {
     // SWAS adaptive scaling samples every frame's real delta
     if (this.swas) this.swas.sample(rawDt * 1000);
 
-    if (this.state === 'playing') {
+    if (this.adActive) {
+      // freeze gameplay while an ad is showing
+    } else if (this.state === 'playing') {
       this.update(dt);
     } else if (this.state === 'menu') {
       this.updatePreview(dt);

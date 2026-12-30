@@ -1,5 +1,7 @@
 # Credits & Attribution
 
+Game prompt copied from 3dai.in: https://vi3w.in/guides/fps-game-ai-prompt
+
 ## Reference Images (Wikimedia Commons)
 
 - **vishwanath_bhu_1.jpg** — "Vishwanath Temple, BHU, Varanasi" by Anuragohri, CC BY-SA 4.0
