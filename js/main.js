@@ -31,6 +31,6 @@ try {
 } catch (err) {
   console.error('[VORTEX OPS] startup failed:', err);
   showFatal(
-    'Your browser could not create a WebGL view. Use a recent version of Chrome, Edge or Firefox and enable hardware acceleration, then reload the page.'
+    'Your browser could not create a WebGL view. Use a recent version of Chrome, Edge or Firefox and enable hardware acceleration, then reload the pages.'
   );
 }
