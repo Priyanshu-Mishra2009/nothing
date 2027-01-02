@@ -11,6 +11,8 @@ export class AudioFX {
     this._musicTimer = null;
     this._musicStep = 0;
     this._musicIntensity = 0.25;
+    this.reverb = null;
+    this.reverbGain = null;
   }
 
   setSfxEnabled(v) {
@@ -115,6 +117,81 @@ export class AudioFX {
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+    // Listener at the origin facing -Z, so spatial sources use listener-space coordinates.
+    try {
+      const l = this.ctx.listener;
+      if (l.forwardX) {
+        l.forwardX.value = 0; l.forwardY.value = 0; l.forwardZ.value = -1;
+        l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0;
+      }
+    } catch (err) { /* ignore */ }
+
+    // Procedural reverb impulse (decaying noise) for distant gunfire tails.
+    try {
+      const irLen = Math.floor(this.ctx.sampleRate * 0.7);
+      const ir = this.ctx.createBuffer(2, irLen, this.ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        for (let i = 0; i < irLen; i++) {
+          const t = i / irLen;
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2) * 0.6;
+        }
+      }
+      this.reverb = this.ctx.createConvolver();
+      this.reverb.buffer = ir;
+      this.reverbGain = this.ctx.createGain();
+      this.reverbGain.gain.value = 0.55;
+      this.reverb.connect(this.reverbGain);
+      this.reverbGain.connect(this.master);
+    } catch (err) {
+      this.reverb = null;
+    }
+  }
+
+  /** HRTF panner + distance low-pass for a sound at listener-space position {x,y,z}. */
+  _spatialIn(spatial, dist, cutoff) {
+    const ctx = this.ctx;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = Math.max(700, Math.min(9000, cutoff - dist * 90));
+    lp.Q.value = 0.7;
+    const panner = ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 5;
+    panner.rolloffFactor = 1.05;
+    panner.maxDistance = 120;
+    const d = Math.max(1, dist || 1);
+    const x = Number(spatial.x) || 0;
+    const y = Number(spatial.y) || 0;
+    const z = Number(spatial.z) || 0;
+    if (panner.positionX) {
+      panner.positionX.value = x; panner.positionY.value = y; panner.positionZ.value = z;
+    } else if (panner.setPosition) {
+      panner.setPosition(x, y, z);
+    }
+    lp.connect(panner);
+    panner.connect(this.master);
+    if (this.reverb) {
+      const send = ctx.createGain();
+      send.gain.value = Math.min(0.5, Math.max(0.05, d / 70));
+      panner.connect(send);
+      send.connect(this.reverb);
+    }
+    return lp;
+  }
+
+  _panNode(pan) {
+    if (this.ctx.createStereoPanner) {
+      const p = this.ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan));
+      p.connect(this.master);
+      return p;
+    }
+    const g = this.ctx.createGain();
+    g.connect(this.master);
+    return g;
   }
 
   resume() {
@@ -135,7 +212,7 @@ export class AudioFX {
     if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
   }
 
-  _noise(dur, vol, type, f0, f1, delay = 0, q = 1, force = false) {
+  _noise(dur, vol, type, f0, f1, delay = 0, q = 1, force = false, dest = null) {
     if (!this.ctx || this.muted || (!this.sfxEnabled && !force) || !this.noiseBuf) return;
     const t = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
@@ -151,12 +228,12 @@ export class AudioFX {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(flt);
     flt.connect(g);
-    g.connect(this.master);
+    g.connect(dest || this.master);
     src.start(t);
     src.stop(t + dur + 0.03);
   }
 
-  _tone(type, f0, f1, dur, vol, delay = 0, force = false) {
+  _tone(type, f0, f1, dur, vol, delay = 0, force = false, dest = null) {
     if (!this.ctx || this.muted || (!this.sfxEnabled && !force)) return;
     const t = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
@@ -168,7 +245,7 @@ export class AudioFX {
     g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), t + 0.005);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(g);
-    g.connect(this.master);
+    g.connect(dest || this.master);
     osc.start(t);
     osc.stop(t + dur + 0.03);
   }
@@ -228,15 +305,34 @@ export class AudioFX {
     }
   }
 
-  enemyShot(dist = 12, sniper = false) {
+  enemyShot(dist = 12, sniper = false, spatial = null) {
+    if (!this.ctx) return;
     const g = Math.max(0.05, 0.32 * (1 - Math.min(dist, 60) / 70));
+    const dest = spatial ? this._spatialIn(spatial, dist, 6200) : null;
     if (sniper) {
-      this._noise(0.22, g * 0.9, 'bandpass', 1500, 140, 0, 0.7);
-      this._tone('sine', 200, 45, 0.2, g * 0.35);
+      this._noise(0.22, g * 0.9, 'bandpass', 1500, 140, 0, 0.7, false, dest);
+      this._tone('sine', 200, 45, 0.2, g * 0.35, 0, false, dest);
     } else {
-      this._noise(0.1, g * 0.8, 'lowpass', 2000, 420, 0, 0.8);
-      this._tone('square', 150, 60, 0.07, g * 0.2);
+      this._noise(0.1, g * 0.8, 'lowpass', 2000, 420, 0, 0.8, false, dest);
+      this._tone('square', 150, 60, 0.08, g * 0.2, 0, false, dest);
     }
+  }
+
+  /** Bullet whiz-by with a short Doppler-like pitch drop. pan is -1..1. */
+  whiz(pan = 0, dist = 6) {
+    if (!this.ctx) return;
+    const p = this._panNode(pan);
+    const g = Math.max(0.05, 0.2 * (1 - Math.min(dist, 30) / 36));
+    this._noise(0.16, g, 'bandpass', 3400, 850, 0, 1.4, false, p);
+    this._tone('sine', 1900, 1050, 0.14, g * 0.35, 0.01, false, p);
+    setTimeout(() => { try { p.disconnect(); } catch (err) { /* ignore */ } }, 700);
+  }
+
+  /** Tiny metallic casing bounce. */
+  shellClink() {
+    if (!this.ctx) return;
+    this._tone('triangle', 3800 + Math.random() * 700, 2500, 0.045, 0.035, 0);
+    this._tone('sine', 5200 + Math.random() * 900, 3600, 0.03, 0.02, 0.01);
   }
 
   reload() {
@@ -260,8 +356,28 @@ export class AudioFX {
     this._tone('square', 600, 420, 0.03, 0.06, 0.01);
   }
 
-  step(crouch = false) {
-    this._noise(0.07, crouch ? 0.045 : 0.085, 'lowpass', 460, 130, 0, 0.7);
+  step(crouch = false, surface = 'concrete') {
+    const v = crouch ? 0.045 : 0.085;
+    switch (surface) {
+      case 'metal':
+        this._noise(0.06, v * 1.15, 'bandpass', 1100, 420, 0, 1.2);
+        this._tone('triangle', 190, 140, 0.05, v * 0.5, 0.005);
+        break;
+      case 'sand':
+        this._noise(0.1, v * 1.25, 'lowpass', 620, 110, 0, 0.6);
+        break;
+      case 'stone':
+        this._noise(0.06, v, 'bandpass', 900, 280, 0, 1.0);
+        this._noise(0.03, v * 0.5, 'highpass', 2600, 1500, 0.01, 1.0);
+        break;
+      case 'wet':
+        this._noise(0.09, v * 1.2, 'bandpass', 1700, 520, 0, 0.8);
+        break;
+      case 'concrete':
+      default:
+        this._noise(0.07, v, 'lowpass', 460, 130, 0, 0.7);
+        break;
+    }
   }
 
   land() {

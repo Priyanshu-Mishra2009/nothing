@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getGearTextures } from './textures.js';
 
 // Weapon definitions. All values are tuned for an arcade-tactical feel.
 export const WEAPONS = {
@@ -336,7 +337,32 @@ export function buildViewModel(weaponId, skinId = 'standard') {
   const glassMat = new THREE.MeshBasicMaterial({
     color: 0x8fdcff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide,
   });
-  const reticleMat = new THREE.MeshBasicMaterial({ color: 0xff3344, depthWrite: false });
+  const reticleMat = new THREE.MeshBasicMaterial({ color: 0xff3344, depthWrite: false, toneMapped: false });
+
+  // Procedural PBR detail maps: brushed/painted metal, carbon fibre, knurled polymer, ripstop.
+  try {
+    const bodyTex = getGearTextures(isGold ? 'gunmetal' : 'paintedSteel');
+    bodyMat.map = bodyTex.map;
+    bodyMat.normalMap = bodyTex.normalMap;
+    bodyMat.roughnessMap = bodyTex.roughnessMap;
+    bodyMat.metalnessMap = bodyTex.metalnessMap;
+    bodyMat.normalScale.set(0.45, 0.45);
+    const darkTex = getGearTextures('carbon');
+    darkMat.map = darkTex.map;
+    darkMat.normalMap = darkTex.normalMap;
+    darkMat.roughnessMap = darkTex.roughnessMap;
+    darkMat.metalnessMap = darkTex.metalnessMap;
+    darkMat.normalScale.set(0.6, 0.6);
+    const gloveTex = getGearTextures('polymer');
+    gloveMat.normalMap = gloveTex.normalMap;
+    gloveMat.roughnessMap = gloveTex.roughnessMap;
+    gloveMat.normalScale.set(0.8, 0.8);
+    const sleeveTex = getGearTextures('ripstop');
+    sleeveMat.map = sleeveTex.map;
+    sleeveMat.normalMap = sleeveTex.normalMap;
+    sleeveMat.roughnessMap = sleeveTex.roughnessMap;
+    sleeveMat.normalScale.set(0.7, 0.7);
+  } catch (err) { /* texture generation is optional detail */ }
 
   const allMats = [bodyMat, darkMat, accentMat, gloveMat, sleeveMat, glassMat, reticleMat];
 

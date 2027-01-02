@@ -10,8 +10,8 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/"
     }
   }
   </script>
@@ -284,6 +284,7 @@
                 <p class="hint" id="end-reward"></p>
                 <div class="screen-actions">
                   <button class="btn primary big" id="btn-again" type="button">PLAY AGAIN</button>
+                  <button class="btn" id="btn-reward-ad" type="button">📺 WATCH AD · 2× POINTS</button>
                   <button class="btn" id="btn-end-quit" type="button">Back to menu</button>
                 </div>
               </div>
@@ -405,8 +406,8 @@
             <h4>Graphics preset (SWAS)</h4>
             <div class="pill-row" id="swas-modes">
               <button type="button" class="pill active" data-swas="auto">Auto</button>
-              <button type="button" class="pill" data-swas="low">Low</button>
-              <button type="button" class="pill" data-swas="medium">Medium</button>
+              <button type="button" class="pill" data-swas="low">Performance</button>
+              <button type="button" class="pill" data-swas="medium">Balanced</button>
               <button type="button" class="pill" data-swas="high">High</button>
               <button type="button" class="pill" data-swas="ultra">Ultra</button>
             </div>

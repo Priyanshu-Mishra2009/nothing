@@ -425,6 +425,13 @@ export class Bot {
       add(gunG, g.minigunBarrel, darkMat, 0, 0.01, 0.5).rotation.x = Math.PI / 2;
     }
 
+    // Limbs take reduced damage (0.72x); head keeps its headshot multiplier.
+    for (const limb of [legL, legR, shinL, shinR, armL, armR, foreL, foreR]) {
+      limb.traverse((o) => {
+        if (o.isMesh && o.userData.part !== 'head') o.userData.part = 'limb';
+      });
+    }
+
     group.traverse((o) => {
       if (o.isMesh) {
         o.userData.botId = this.id;
@@ -992,11 +999,13 @@ export class Bot {
     const along = _tmp.dot(_dir);
     let hit = false;
     let endPoint = null;
+    let nearMiss = false;
     const hitRadius = tr.pellets ? 0.78 : 0.62;
     if (along > 0) {
       _tmp.copy(_dir).multiplyScalar(along).add(eye);
       const miss = _tmp.distanceTo(target);
       if (miss < hitRadius && along < wallDist) hit = true;
+      else if (miss < 1.7 && along < wallDist) nearMiss = true;
     }
     if (hit) {
       endPoint = target;
@@ -1005,7 +1014,12 @@ export class Bot {
       endPoint = _tmp.copy(_dir).multiplyScalar(d).add(eye);
     }
 
-    game.audio.enemyShot(dist, sniper);
+    const spatial = game.spatialOf ? game.spatialOf(this.pos) : null;
+    game.audio.enemyShot(dist, sniper, spatial);
+    if (!hit && nearMiss && this.currentTargetIsPlayer && game.audio.whiz) {
+      const pan = spatial ? Math.max(-1, Math.min(1, spatial.x / Math.max(1, dist))) : 0;
+      game.audio.whiz(pan, Math.max(1, endPoint.distanceTo(target)));
+    }
     const tracerCol = this.archetypeId === 'shadow' ? 0xff3344 : this.archetypeId === 'titan' ? 0x9dff3c : this.archetypeId === 'anarchist' ? 0xb06bff : sniper ? 0xffd257 : 0xff6b6b;
     game.tracer(eye, endPoint, tracerCol, sniper ? 0.09 : 0.055);
 

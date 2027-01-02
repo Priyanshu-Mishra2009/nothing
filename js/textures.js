@@ -1016,3 +1016,166 @@ export function getCamoTexture() {
   _camoCache = toTex(c, true, true);
   return _camoCache;
 }
+
+// =====================================================================
+// Cached procedural PBR sets for weapons & gear
+// brushed gunmetal, carbon fibre, knurled polymer, ripstop fabric,
+// worn painted steel. Each set: map, normalMap, roughnessMap, metalnessMap.
+// =====================================================================
+const _gearCache = new Map();
+
+function heightToNormal(hc, strength = 2.2) {
+  const w = hc.width;
+  const h = hc.height;
+  const src = hc.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = mk(w, h);
+  const octx = out.getContext('2d');
+  const img = octx.createImageData(w, h);
+  const d = img.data;
+  const at = (x, y) => src[(((y % h) + h) % h * w + (((x % w) + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+      const l = Math.hypot(dx, dy, 1);
+      const i = (y * w + x) * 4;
+      d[i] = ((-dx / l) * 0.5 + 0.5) * 255;
+      d[i + 1] = ((-dy / l) * 0.5 + 0.5) * 255;
+      d[i + 2] = ((1 / l) * 0.5 + 0.5) * 255;
+      d[i + 3] = 255;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  return out;
+}
+
+export function getGearTextures(kind = 'gunmetal') {
+  if (_gearCache.has(kind)) return _gearCache.get(kind);
+  const S = 256;
+  const seedBase = { gunmetal: 101, carbon: 211, polymer: 307, ripstop: 401, paintedSteel: 503 }[kind] || 101;
+  const r = rng(seedBase);
+  const alb = mk(S, S);
+  const rgh = mk(S, S);
+  const met = mk(S, S);
+  const hgt = mk(S, S);
+  const ax = alb.getContext('2d');
+  const rx = rgh.getContext('2d');
+  const mx = met.getContext('2d');
+  const hx = hgt.getContext('2d');
+  // neutral albedo so the material tint still controls the final colour
+  ax.fillStyle = '#e2e2e2'; ax.fillRect(0, 0, S, S);
+  rx.fillStyle = 'rgb(90,90,90)'; rx.fillRect(0, 0, S, S);
+  mx.fillStyle = 'rgb(230,230,230)'; mx.fillRect(0, 0, S, S);
+  hx.fillStyle = '#808080'; hx.fillRect(0, 0, S, S);
+
+  const line = (ctx, a, b, c, d, style, w) => {
+    ctx.strokeStyle = style; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
+  };
+
+  if (kind === 'gunmetal') {
+    // brushed metal: fine horizontal streaks
+    for (let i = 0; i < 420; i++) {
+      const y = r() * S;
+      const x = r() * S;
+      const len = 20 + r() * 90;
+      const shade = 0.82 + r() * 0.2;
+      const col = `rgba(${Math.round(255 * shade)},${Math.round(255 * shade)},${Math.round(255 * shade)},0.5)`;
+      line(ax, x, y, x + len, y, col, 1);
+      const g = Math.round(55 + r() * 80);
+      line(rx, x, y, x + len, y, `rgba(${g},${g},${g},0.6)`, 1);
+      const hv = Math.round(100 + r() * 80);
+      line(hx, x, y, x + len, y, `rgba(${hv},${hv},${hv},0.55)`, 1);
+    }
+    grunge(rx, r, S, S, 900, 0.08, 0.14, 2);
+  } else if (kind === 'carbon') {
+    // 2x2 twill weave
+    const cell = 16;
+    for (let y = 0; y < S; y += cell) {
+      for (let x = 0; x < S; x += cell) {
+        const diag = ((x / cell + y / cell) % 4) < 2;
+        ax.fillStyle = diag ? '#bdbdbd' : '#8f8f8f';
+        ax.fillRect(x, y, cell, cell);
+        rx.fillStyle = diag ? 'rgb(72,72,72)' : 'rgb(128,128,128)';
+        rx.fillRect(x, y, cell, cell);
+        mx.fillStyle = diag ? 'rgb(120,120,120)' : 'rgb(60,60,60)';
+        mx.fillRect(x, y, cell, cell);
+        hx.fillStyle = diag ? '#b0b0b0' : '#606060';
+        hx.fillRect(x, y, cell, cell);
+      }
+    }
+    for (let i = 0; i < S; i += cell) {
+      line(hx, 0, i, S, i, 'rgba(40,40,40,0.5)', 1);
+      line(hx, i, 0, i, S, 'rgba(200,200,200,0.25)', 1);
+    }
+  } else if (kind === 'polymer') {
+    // knurled grip: raised diamond pattern
+    const step = 10;
+    for (let y = -S; y < S * 2; y += step) {
+      line(ax, 0, y, S, y + S, 'rgba(255,255,255,0.22)', 2);
+      line(ax, 0, y, S, y - S, 'rgba(0,0,0,0.22)', 2);
+      line(rx, 0, y, S, y + S, 'rgba(40,40,40,0.5)', 2);
+      line(rx, 0, y, S, y - S, 'rgba(190,190,190,0.5)', 2);
+      line(hx, 0, y, S, y + S, 'rgba(255,255,255,0.7)', 2);
+      line(hx, 0, y + 3, S, y + 3 - S, 'rgba(0,0,0,0.7)', 2);
+    }
+    mx.fillStyle = 'rgb(20,20,20)';
+    mx.fillRect(0, 0, S, S);
+    grunge(ax, r, S, S, 700, 0.06, 0.12, 2);
+  } else if (kind === 'ripstop') {
+    // grid of reinforced threads over woven cloth
+    for (let i = 0; i < 2600; i++) {
+      const x = r() * S, y = r() * S;
+      const gg = Math.round(140 + r() * 70);
+      ax.fillStyle = `rgba(${gg},${gg},${gg},0.25)`;
+      ax.fillRect(x, y, 2, 1);
+      const rr = Math.round(150 + r() * 70);
+      rx.fillStyle = `rgba(${rr},${rr},${rr},0.35)`;
+      rx.fillRect(x, y, 2, 1);
+    }
+    const step = 32;
+    for (let i = 0; i <= S; i += step) {
+      line(ax, i, 0, i, S, 'rgba(255,255,255,0.35)', 2);
+      line(ax, 0, i, S, i, 'rgba(255,255,255,0.35)', 2);
+      line(hx, i, 0, i, S, 'rgba(255,255,255,0.85)', 2);
+      line(hx, 0, i, S, i, 'rgba(255,255,255,0.85)', 2);
+    }
+    mx.fillStyle = 'rgb(8,8,8)';
+    mx.fillRect(0, 0, S, S);
+  } else {
+    // paintedSteel: paint coat with edge wear, scratches and exposed metal
+    rx.fillStyle = 'rgb(108,108,108)'; rx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 120; i++) {
+      const x = r() * S, y = r() * S, w = 8 + r() * 50, h = 2 + r() * 10;
+      ax.fillStyle = `rgba(255,255,255,${(0.06 + r() * 0.12).toFixed(2)})`;
+      ax.fillRect(x, y, w, h);
+      rx.fillStyle = `rgba(${70 + r() * 50 | 0},${70 + r() * 50 | 0},${70 + r() * 50 | 0},0.35)`;
+      rx.fillRect(x, y, w, h);
+    }
+    for (let i = 0; i < 34; i++) {
+      // chips: bright bare metal with low roughness
+      const x = r() * S, y = r() * S, rad = 2 + r() * 7;
+      ax.fillStyle = `rgba(60,60,60,${(0.5 + r() * 0.3).toFixed(2)})`;
+      ax.beginPath(); ax.ellipse(x, y, rad, rad * (0.4 + r() * 0.5), r() * 3, 0, Math.PI * 2); ax.fill();
+      rx.fillStyle = 'rgb(40,40,40)';
+      rx.beginPath(); rx.ellipse(x, y, rad, rad * 0.6, r() * 3, 0, Math.PI * 2); rx.fill();
+      hx.fillStyle = 'rgb(50,50,50)';
+      hx.beginPath(); hx.ellipse(x, y, rad, rad * 0.6, r() * 3, 0, Math.PI * 2); hx.fill();
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = r() * S, y = r() * S, len = 20 + r() * 70, a = r() * Math.PI;
+      const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+      line(ax, x, y, ex, ey, 'rgba(40,40,40,0.35)', 1);
+      line(rx, x, y, ex, ey, 'rgb(45,45,45)', 1);
+      line(hx, x, y, ex, ey, 'rgb(90,90,90)', 1);
+    }
+  }
+
+  const set = {
+    map: toTex(alb, true),
+    normalMap: toTex(heightToNormal(hgt), false),
+    roughnessMap: toTex(rgh, false),
+    metalnessMap: toTex(met, false),
+  };
+  _gearCache.set(kind, set);
+  return set;
+}
