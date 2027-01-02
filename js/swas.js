@@ -109,7 +109,7 @@ export class SWAS {
       return;
     }
     // below ~49 FPS -> step down after 2 bad windows
-    if (this.avgMs > 20.5) {
+    if (this.avgMs > 18) {
       this.badStreak++;
       this.goodStreak = 0;
       if (this.badStreak >= 2 && this.tierIndex > 0) {

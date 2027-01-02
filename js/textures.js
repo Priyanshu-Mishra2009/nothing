@@ -24,6 +24,16 @@ export const THEMES = {
     barrier: 0xc2ab82, crate: 0xa08150, container: 0xe8e2d8, sand: 0xa08457,
     skyTop: 0x27476a, skyMid: 0xd7894a, skyLow: 0xf2c07a, fogCol: 0xc29a6a, sun: 0xffd9a0,
   },
+  campus: {
+    asphalt: 0x343a40, concrete: 0xa4a8ac, brick: 0x9a8a7a, mortar: 0xc8c4bc,
+    barrier: 0xb0b4b8, crate: 0x9a7a4f, container: 0xdfe3e8, sand: 0x9a9280,
+    skyTop: 0x2f5c94, skyMid: 0x7fa8cc, skyLow: 0xd6e2ea, fogCol: 0xb8c4cc, sun: 0xfff0d8,
+  },
+  overcast: {
+    asphalt: 0x2a2d31, concrete: 0x767a7e, brick: 0x6c5a50, mortar: 0x8a8a88,
+    barrier: 0x83888c, crate: 0x8a6a45, container: 0xc8ccd0, sand: 0x7a6f5c,
+    skyTop: 0x4a525c, skyMid: 0x7c838a, skyLow: 0xaeb2b4, fogCol: 0x9aa0a4, sun: 0xd8dde2,
+  },
 };
 
 // ---------- small helpers ----------

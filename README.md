@@ -13,7 +13,9 @@ A 3D browser FPS built with Three.js, plain HTML/CSS and ES modules. No build st
 - **Tactical HUD** — circular mini-radar with walls, pickups and red enemy blips; top-center FPS / ping pill; colored killfeed with weapon icons; bottom-left mode label, green HP bar with heart icon and blue AP armor bar with shield icon; bottom-right large ammo counter with bullet pips, grenade count and reload bar; X hitmarkers, directional damage arcs, sniper scope overlay and hurt vignette.
 - **Portal layout** — top nav tabs (`PLAY NOW`, `WEAPONS`, `MAPS`, `LEADERBOARDS`, `SETTINGS`) with a live FPS badge; left sidebar with quick loadout (Assault / Sniper / Close-Quarter hot-swap), current server selector, leaderboard rating and controls card.
 - **Gameplay feel** — weapon sway, sprint FOV kick (Shift), ADS zoom with sensitivity scaling, screen shake on hits and grenades, metallic body-hit tick and headshot chime, smart strafing / cover-seeking bots.
-- **Five modes, three arenas, skins, local leaderboards** — Free-For-All, Sniper Only, Gun Race, Thirst and Zero Gravity across Abandoned Complex, Neon Cyber-Street and Desert Outpost. Reward points unlock weapon skins; matches are stored in `localStorage`.
+- **Nine arenas** — Abandoned Complex, Neon Cyber-Street, Desert Outpost, three Varanasi maps (BHU Temple Grounds, Dashashwamedh Ghat, Manikarnika Burning Ghat), plus **Kashi Vishwanath Corridor** (pillared sandstone corridor with glowing brass diyas and marigold garlands), **NIET Greater Noida Campus** (glass-and-ACP academic blocks, walkways, courtyards and campus signage) and **Overcast Tactical Range & Warehouse** (plywood killhouse, concrete rooms, sandbags and wet asphalt).
+- **Five modes, skins, leaderboards** — Free-For-All, Sniper Only, Gun Race, Thirst and Zero Gravity. Reward points unlock weapon skins; profiles, settings and leaderboards are saved to `localStorage` and mirrored to the CrazyGames data module when the SDK is present.
+- **CrazyGames SDK v3** — `js/crazygames.js` loads the SDK with a timeout and falls back to a local stub offline. It sends `gameplayStart` / `gameplayStop` / `happytime`, supports midgame and rewarded ads (mutes audio, locks input, resumes cleanly) and mirrors cloud saves.
 - **Procedural audio** — all sounds are generated with the Web Audio API. No audio files.
 
 ## Controls
@@ -51,7 +53,8 @@ index.html          portal page, HUD markup, import map
 css/style.css       portal theme and tactical HUD styles
 js/main.js          entry point (starts the game + portal)
 js/game.js          game engine, modes, HUD, input, post-processing, combat effects, match flow
-js/maps.js          arena definitions, PBR world builder, props, sky, puddles, navigation grid
+js/crazygames.js    CrazyGames SDK v3 wrapper: lifecycle, ads, cloud/local save fallback
+js/maps.js          arena definitions (9 maps), PBR world builder, props, sky, puddles, navigation grid
 js/textures.js      procedural PBR texture, decal, sky and camo generators
 js/weapons.js       weapon stats, skins, first-person viewmodels
 js/ai.js            articulated bot AI, difficulty scaling
